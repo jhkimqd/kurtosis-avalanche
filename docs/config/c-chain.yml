@@ -1,16 +1,17 @@
-# C-Chain chain config (v1.15.0).
+# C-Chain chain config (v1.15.3).
 #
 # This file is a reference, not an arguments file. To set an option, copy
 # its line into your arguments file under `primary_network.c_chain_config`
 # and remove the `#`. The value on each line is the default; a line without
 # a value is not set by default.
 #
-# AvalancheGo v1.15.0 holds two C-Chain VMs: Coreth for the blocks before the
+# AvalancheGo v1.15.3 holds two C-Chain VMs: Coreth for the blocks before the
 # Helicon upgrade, and the SAE VM for the blocks after it. Helicon is active
 # from the first block of this devnet, so the SAE VM runs the chain. It
 # knows only the options below. It ignores an option of the earlier Coreth
-# config and names it in a log warning. The one exception is `eth-apis`:
-# it is deprecated, and the SAE VM maps it to `apis`.
+# config and names it in a log warning. The package rejects the removed
+# `eth-apis`: set `apis` instead. A list in `apis` replaces the default;
+# with `bridge: true` it must include `logs` and `subscription`.
 #
 # On the first start, Coreth also reads this file once, before the SAE VM
 # takes over. Coreth ignores the options that it does not know.
@@ -42,14 +43,15 @@ primary_network:
     # ── State and Trie ──────────────────────────────────────────────────────
 
     # Enable state pruning to save disk space. If disabled, the node runs in
-    # archival mode and retains all historical state. When enabled, trie roots
-    # are only persisted every commit-interval blocks.
+    # archival mode and retains all historical state.
     # Type: bool. Default: true.
     #pruning-enabled: true
 
-    # Number of blocks between writes of the state trie to disk. Omit this
-    # option to use the default, which Mainnet and Fuji MUST use. The node
-    # does not accept an explicit 0.
+    # For HashDB, this sets the number of blocks between state-trie writes to
+    # disk. For Firewood, it sets the maximum number of revisions that may
+    # remain unpersisted at once. Omit this option to use the default; Mainnet
+    # and Fuji MUST use the default with HashDB. The node does not accept an
+    # explicit 0.
     # Type: uint64. Default: 4096.
     #commit-interval: 4096
 
@@ -69,6 +71,11 @@ primary_network:
     # either hash or firewood.
     # Type: string. Default: "hash".
     #state-scheme: "hash"
+
+    # Number of recently executed states to guarantee available in memory. The
+    # minimum possible value is the default.
+    # Type: uint64. Default: 128.
+    #state-history: 128
 
     # ── Transaction Pool ────────────────────────────────────────────────────
 
@@ -92,9 +99,9 @@ primary_network:
     # calling one returns a the method ... does not exist/is not available
     # error. An unrecognised name is a fatal configuration error.
     # On by default: web3, net, txpool, price, chain, tx, subscription,
-    # avalanche, trace. Off by default: db, profile.
+    # filter, logs, avalanche, trace. Off by default: db, profile.
     # Type: list of strings. Default: every API that is on by default.
-    #apis: ["web3", "net", "txpool", "price", "chain", "tx", "subscription", "avalanche", "trace"]
+    #apis: ["web3", "net", "txpool", "price", "chain", "tx", "subscription", "filter", "logs", "avalanche", "trace"]
 
     # Allow unprotected transactions (without EIP-155 replay protection).
     # Type: bool. Default: false.
@@ -105,11 +112,15 @@ primary_network:
     # Type: uint64. Default: 1000.
     #batch-request-limit: 1000
 
-    # Maximum duration of an eth_call (or eth_callDetailed) execution. Accepts
-    # a Go duration string (e.g. "30s", "2h45m"); valid units are ns, us, ms,
-    # s, m and h. Non-positive values result in no limit.
+    # Maximum duration of each call to the /rpc and /ws endpoints. A call that
+    # times out doesn't close its WebSocket connection. Accepts a Go duration
+    # string, such as "30s". Non-positive values result in no limit.
     # Type: duration. Default: 0s.
     #api-max-duration: "0s"
+
+    # Maximum number of blocks per eth_getLogs request (0 = no limit).
+    # Type: uint64. Default: 0.
+    #api-max-blocks-per-request: 0
 
     # Requests for the "pending" block return the last-executed instead of the
     # last-accepted to allow compatibility with EVM-ecosystem tooling that

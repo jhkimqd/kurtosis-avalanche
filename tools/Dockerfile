@@ -13,7 +13,7 @@ FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b
 
 # The AvalancheGo binary of the node image, at the same digest as
 # IMAGES["avalanchego"] in src/config/constants.star (a test compares them).
-COPY --from=avaplatform/avalanchego@sha256:5181093d02d2a201e890f714f8b9ebb9677de9fd6155e9c391214f3918b41710 \
+COPY --from=avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b \
     /avalanchego/build/avalanchego /avalanchego/build/avalanchego
 
 # curl and jq come from the Debian snapshot that the base image names in its

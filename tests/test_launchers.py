@@ -35,8 +35,10 @@ class NodeTest(unittest.TestCase):
     def test_first_primary_validator(self):
         args = {
             "node_config": {"log-level": "debug"},
-            # The explorer needs "trace" in the C-Chain `apis`.
+            # The explorer needs "trace" and the bridge needs "logs" and
+            # "subscription" in the C-Chain `apis`.
             "explorer": False,
+            "bridge": False,
             "primary_network": {
                 "p_chain_config": {"checksums-enabled": True},
                 "c_chain_config": {"apis": ["chain"]},

@@ -338,7 +338,7 @@ def _wait_for_uptime_trackers(plan, l1_name):
 
     Subnet-EVM tracks the uptime of each validator. It reads the validator set
     from the P-Chain once per minute; no API shows when it has done so.
-    AvalancheGo v1.15.0 has a defect: if a validator disconnects after the
+    AvalancheGo v1.15.3 has a defect: if a validator disconnects after the
     P-Chain removed it, but before the node read that change, the node can no
     longer save its uptime data, and it logs "failed to sync uptime tracker"
     every minute. The bootstrap nodes therefore keep running for one more

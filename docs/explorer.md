@@ -50,7 +50,7 @@ With `explorer: true`, the package changes the chain config of the C-Chain and o
 | `pruning-enabled` (C-Chain and L1) | `false` | The explorer reads balances at old blocks and replays old transactions. A pruned node keeps only recent state. |
 | `eth-apis` (L1) | the Subnet-EVM default plus `debug-tracer` | The explorer replays each transaction with `debug_traceTransaction` to find its internal calls. The C-Chain serves these methods by default. |
 
-Your own `c_chain_config` and `l1.chain_config` still apply. The package rejects a value that would hide data from the explorer: `pruning-enabled: true`, an `eth-apis` list without `debug-tracer`, or a C-Chain `apis` list without `trace`.
+Your own `c_chain_config` and `l1.chain_config` still apply. The package rejects a value that would hide data from the explorer: `pruning-enabled: true`, an `eth-apis` list without `debug-tracer`, or a C-Chain `apis` list without `trace`. It also rejects the C-Chain `eth-apis`, which AvalancheGo removed; set `apis` instead.
 
 ## The P-Chain and the X-Chain
 

@@ -29,10 +29,10 @@ NODE_ROLE = struct(
 
 # Every image is pinned by digest. Override one with the `images` argument.
 IMAGES = {
-    # AvalancheGo v1.15.0. Runs the Primary Network validators.
-    "avalanchego": "avaplatform/avalanchego@sha256:5181093d02d2a201e890f714f8b9ebb9677de9fd6155e9c391214f3918b41710",
-    # AvalancheGo v1.15.0 with the Subnet-EVM plugin. Runs every L1 node.
-    "subnet_evm": "avaplatform/subnet-evm@sha256:c4a209cf7d8e3cef18eaa32ec173bd83d160a940639e16817a6eb1d33893b5e2",
+    # AvalancheGo v1.15.3. Runs the Primary Network validators.
+    "avalanchego": "avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b",
+    # AvalancheGo v1.15.3 with the Subnet-EVM plugin. Runs every L1 node.
+    "subnet_evm": "avaplatform/subnet-evm@sha256:17dab2a8af16ae6adcc51ec7b2d6cd2314b31de4d6ae1188e51a8d229afd2b45",
     # Signature aggregator v0.6.0. Collects validator signatures for ICM messages.
     "signature_aggregator": "avaplatform/signature-aggregator@sha256:9c7d0f61f01e04c0addaa727e55c53298adb4edd4984287c68ed4b547645464a",
     # ICM relayer v1.8.2. Delivers bridge messages between the C-Chain and an L1.
