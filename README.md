@@ -67,8 +67,8 @@ The first run downloads images and builds the tools image from released tools: A
 | --- | --- |
 | AvalancheGo, for the Primary Network | v1.15.3 |
 | AvalancheGo with Subnet-EVM, for the L1 nodes | v1.15.3 |
-| Signature aggregator | v0.6.0 |
-| ICM relayer | v1.8.2 |
+| Signature aggregator | v0.6.1 |
+| ICM relayer | v1.8.4 |
 | Alloy | v1.22.0 |
 | Grafana | v13.3.1 |
 | Loki | v3.7.10 |

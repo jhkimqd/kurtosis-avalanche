@@ -33,10 +33,10 @@ IMAGES = {
     "avalanchego": "avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b",
     # AvalancheGo v1.15.3 with the Subnet-EVM plugin. Runs every L1 node.
     "subnet_evm": "avaplatform/subnet-evm@sha256:17dab2a8af16ae6adcc51ec7b2d6cd2314b31de4d6ae1188e51a8d229afd2b45",
-    # Signature aggregator v0.6.0. Collects validator signatures for ICM messages.
-    "signature_aggregator": "avaplatform/signature-aggregator@sha256:9c7d0f61f01e04c0addaa727e55c53298adb4edd4984287c68ed4b547645464a",
-    # ICM relayer v1.8.2. Delivers bridge messages between the C-Chain and an L1.
-    "icm_relayer": "avaplatform/icm-relayer@sha256:57bb6048b78bb7728788ced10f7f4e9c7dce42303858f3bdbd78f5d810c5dc05",
+    # Signature aggregator v0.6.1. Collects validator signatures for ICM messages.
+    "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
+    # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
+    "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
     # Alloy v1.22.0. Collects the metrics and logs and sends them to the stores.
     "alloy": "grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
     # Grafana v13.3.1. Shows the metrics and logs on dashboards.

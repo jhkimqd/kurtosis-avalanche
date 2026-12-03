@@ -181,8 +181,8 @@ explorer: true
 # images:
 #   avalanchego: avaplatform/avalanchego:v1.15.3   # Primary Network validators
 #   subnet_evm: avaplatform/subnet-evm:v1.15.3     # L1 nodes (AvalancheGo + Subnet-EVM)
-#   signature_aggregator: avaplatform/signature-aggregator:v0.6.0
-#   icm_relayer: avaplatform/icm-relayer:v1.8.2
+#   signature_aggregator: avaplatform/signature-aggregator:v0.6.1
+#   icm_relayer: avaplatform/icm-relayer:v1.8.4
 #   alloy: grafana/alloy:v1.22.0
 #   grafana: grafana/grafana:13.3.1
 #   loki: grafana/loki:3.7.10
