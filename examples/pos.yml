@@ -184,9 +184,9 @@ explorer: true
 #   signature_aggregator: avaplatform/signature-aggregator:v0.6.1
 #   icm_relayer: avaplatform/icm-relayer:v1.8.4
 #   alloy: grafana/alloy:v1.22.0
-#   grafana: grafana/grafana:13.3.1
-#   loki: grafana/loki:3.7.10
-#   prometheus: prom/prometheus:v3.2.1
+#   grafana: grafana/grafana:13.3.2
+#   loki: grafana/loki:3.7.11
+#   prometheus: prom/prometheus:v3.16.0
 #   blockscout: ghcr.io/blockscout/blockscout:9.0.2
 #   blockscout_frontend: ghcr.io/blockscout/frontend:v2.3.5
 #   postgres: postgres:17.12-alpine

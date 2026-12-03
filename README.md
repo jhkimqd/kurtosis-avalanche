@@ -70,9 +70,9 @@ The first run downloads images and builds the tools image from released tools: A
 | Signature aggregator | v0.6.1 |
 | ICM relayer | v1.8.4 |
 | Alloy | v1.22.0 |
-| Grafana | v13.3.1 |
-| Loki | v3.7.10 |
-| Prometheus | v3.2.1 |
+| Grafana | v13.3.2 |
+| Loki | v3.7.11 |
+| Prometheus | v3.16.0 |
 | Blockscout, with `explorer` | 9.0.2, frontend v2.3.5 |
 | PostgreSQL, with `explorer` | 17.12 |
 | nginx, with `explorer` | 1.30.6 |
