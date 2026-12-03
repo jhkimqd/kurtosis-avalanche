@@ -53,9 +53,9 @@ IMAGES = {
     "blockscout_frontend": "ghcr.io/blockscout/frontend@sha256:4b69f44148414b55c6b8550bc3270c63c9f99e923d54ef0b307e762af6bac90a",
     # PostgreSQL 17.12 (Alpine). Stores the index of every explorer.
     "postgres": "postgres@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32",
-    # nginx 1.30.6 (Alpine). Serves the web app and the API of one explorer
+    # nginx 1.30.8 (Alpine). Serves the web app and the API of one explorer
     # on one address.
-    "nginx": "nginx@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a",
+    "nginx": "nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
     # Tools service: AvalancheGo, platform-cli, cast, curl, and jq. Empty
     # builds the image from ./tools.
     "tools": "",

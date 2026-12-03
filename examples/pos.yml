@@ -190,5 +190,5 @@ explorer: true
 #   blockscout: ghcr.io/blockscout/blockscout:9.0.2
 #   blockscout_frontend: ghcr.io/blockscout/frontend:v2.3.5
 #   postgres: postgres:17.12-alpine
-#   nginx: nginx:1.30.6-alpine
+#   nginx: nginx:1.30.8-alpine
 #   tools: avalanche-tools:local                   # Empty builds ./tools

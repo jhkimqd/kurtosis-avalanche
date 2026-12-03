@@ -75,7 +75,7 @@ The first run downloads images and builds the tools image from released tools: A
 | Prometheus | v3.16.0 |
 | Blockscout, with `explorer` | 9.0.2, frontend v2.3.5 |
 | PostgreSQL, with `explorer` | 17.12 |
-| nginx, with `explorer` | 1.30.6 |
+| nginx, with `explorer` | 1.30.8 |
 
 ## Quick start
 
