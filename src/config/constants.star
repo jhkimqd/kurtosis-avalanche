@@ -29,22 +29,22 @@ NODE_ROLE = struct(
 
 # Every image is pinned by digest. Override one with the `images` argument.
 IMAGES = {
-    # AvalancheGo v1.15.0. Runs the Primary Network validators.
-    "avalanchego": "avaplatform/avalanchego@sha256:5181093d02d2a201e890f714f8b9ebb9677de9fd6155e9c391214f3918b41710",
-    # AvalancheGo v1.15.0 with the Subnet-EVM plugin. Runs every L1 node.
-    "subnet_evm": "avaplatform/subnet-evm@sha256:c4a209cf7d8e3cef18eaa32ec173bd83d160a940639e16817a6eb1d33893b5e2",
-    # Signature aggregator v0.6.0. Collects validator signatures for ICM messages.
-    "signature_aggregator": "avaplatform/signature-aggregator@sha256:9c7d0f61f01e04c0addaa727e55c53298adb4edd4984287c68ed4b547645464a",
-    # ICM relayer v1.8.2. Delivers bridge messages between the C-Chain and an L1.
-    "icm_relayer": "avaplatform/icm-relayer@sha256:57bb6048b78bb7728788ced10f7f4e9c7dce42303858f3bdbd78f5d810c5dc05",
+    # AvalancheGo v1.15.3. Runs the Primary Network validators.
+    "avalanchego": "avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b",
+    # AvalancheGo v1.15.3 with the Subnet-EVM plugin. Runs every L1 node.
+    "subnet_evm": "avaplatform/subnet-evm@sha256:17dab2a8af16ae6adcc51ec7b2d6cd2314b31de4d6ae1188e51a8d229afd2b45",
+    # Signature aggregator v0.6.1. Collects validator signatures for ICM messages.
+    "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
+    # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
+    "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
     # Alloy v1.22.0. Collects the metrics and logs and sends them to the stores.
     "alloy": "grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
-    # Grafana v13.3.1. Shows the metrics and logs on dashboards.
-    "grafana": "grafana/grafana@sha256:0615ec4fbd4072004b7d86b46ded63013a74b7d6eb1119273dd89e8fa25c13cf",
-    # Loki v3.7.10. Stores the logs.
-    "loki": "grafana/loki@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7",
-    # Prometheus v3.2.1. Stores the metrics.
-    "prometheus": "prom/prometheus@sha256:6927e0919a144aa7616fd0137d4816816d42f6b816de3af269ab065250859a62",
+    # Grafana v13.3.2. Shows the metrics and logs on dashboards.
+    "grafana": "grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101",
+    # Loki v3.7.11. Stores the logs.
+    "loki": "grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
+    # Prometheus v3.16.0. Stores the metrics.
+    "prometheus": "prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
     # Blockscout 9.0.2, the newest GPL-3.0 release with a public image (see
     # ADR 0014). Indexes an EVM chain and serves the explorer API.
     "blockscout": "ghcr.io/blockscout/blockscout@sha256:7659f168e4e2f6b73dd559ae5278fe96ba67bc2905ea01b57a814c68adf5a9dc",
@@ -53,9 +53,9 @@ IMAGES = {
     "blockscout_frontend": "ghcr.io/blockscout/frontend@sha256:4b69f44148414b55c6b8550bc3270c63c9f99e923d54ef0b307e762af6bac90a",
     # PostgreSQL 17.12 (Alpine). Stores the index of every explorer.
     "postgres": "postgres@sha256:526f86d93c6ea08fd3f1fe5605650cacc781b2c6013169a0ad8f42c7d3d84f32",
-    # nginx 1.30.6 (Alpine). Serves the web app and the API of one explorer
+    # nginx 1.30.8 (Alpine). Serves the web app and the API of one explorer
     # on one address.
-    "nginx": "nginx@sha256:901e593c95dc85f5a729f5765516321366ef4ac401821431d408897e95287d0a",
+    "nginx": "nginx@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
     # Tools service: AvalancheGo, platform-cli, cast, curl, and jq. Empty
     # builds the image from ./tools.
     "tools": "",

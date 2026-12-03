@@ -1,4 +1,4 @@
-# P-Chain and X-Chain chain configs (AvalancheGo v1.15.0).
+# P-Chain and X-Chain chain configs (AvalancheGo v1.15.3).
 #
 # This file is a reference, not an arguments file. To set an option, copy its
 # lines into your arguments file under `primary_network.p_chain_config` or
@@ -64,9 +64,9 @@ primary_network:
     #  # Time between two push rounds (500ms) and between two pull rounds (1.5s).
     #  push-gossip-frequency: 500000000
     #  pull-gossip-frequency: 1500000000
-    #  # Each validator may send this many pull requests per period (1h).
+    #  # Each validator may send one pull request per pull-gossip-frequency
+    #  # in this period (1h): 2400 with the defaults.
     #  pull-gossip-throttling-period: 3600000000000
-    #  pull-gossip-requests-per-validator: 2400
     #  # Bloom filter that tracks the transactions a peer already knows.
     #  expected-bloom-filter-elements: 8192
     #  expected-bloom-filter-false-positive-probability: 0.01

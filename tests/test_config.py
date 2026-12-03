@@ -129,24 +129,39 @@ class ValidationTest(unittest.TestCase):
             {"l1": {"chain_config": {"eth-apis": ["eth", "net"]}}},
             {"primary_network": {"c_chain_config": {"pruning-enabled": True}}},
             {"primary_network": {"c_chain_config": {"apis": ["chain", "tx"]}}},
-            {"primary_network": {"c_chain_config": {"eth-apis": ["eth"]}}},
             # A YAML key without a value, and a string instead of a list.
             {"l1": {"chain_config": {"eth-apis": None}}},
             {"l1": {"chain_config": {"eth-apis": "eth,debug-tracer"}}},
             {"primary_network": {"c_chain_config": {"apis": None}}},
-            {"primary_network": {"c_chain_config": {"eth-apis": None}}},
             # Subnet-EVM serves `debug_trace*` only with "debug-tracer".
             {"l1": {"chain_config": {"eth-apis": ["eth", "debug-file-tracer"]}}},
         ):
-            self.assert_rejected(dict(args, explorer=True))
+            # Without the bridge, only the explorer can reject the C-Chain `apis`.
+            self.assert_rejected(dict(args, explorer=True, bridge=False))
             # Without the explorer, the same values are accepted.
-            parse(dict(args, explorer=False))
-        # The C-Chain reads the deprecated `eth-apis` only without `apis`.
-        parse({"explorer": True, "primary_network": {"c_chain_config": {"apis": ["trace"], "eth-apis": ["eth"]}}})
+            parse(dict(args, explorer=False, bridge=False))
         full = list(input_parser.EXPLORER_L1_ETH_APIS)
         parse({"explorer": True, "l1": {"chain_config": {"eth-apis": full + ["internal-tx-pool"]}}})
-        # The C-Chain maps the deprecated "debug-file-tracer" to "trace" too.
-        parse({"explorer": True, "primary_network": {"c_chain_config": {"eth-apis": ["eth", "debug-file-tracer"]}}})
+
+    def test_c_chain_rejects_removed_eth_apis(self):
+        # AvalancheGo v1.15.2 removed the C-Chain option `eth-apis`; the node
+        # ignores it, so the package names `apis` instead.
+        for explorer in (True, False):
+            for value in (["eth"], ["eth", "debug-tracer"], None):
+                self.assert_rejected(
+                    {"explorer": explorer, "primary_network": {"c_chain_config": {"apis": ["trace"], "eth-apis": value}}}
+                )
+
+    def test_bridge_needs_the_c_chain_logs(self):
+        # The ICM relayer calls `eth_getLogs` ("logs") and `eth_subscribe`
+        # ("subscription") on the C-Chain.
+        for apis in (["chain", "tx"], ["chain", "subscription"], ["chain", "logs"], "logs,subscription", None):
+            args = {"explorer": False, "primary_network": {"c_chain_config": {"apis": apis}}}
+            self.assert_rejected(dict(args, bridge=True))
+        parse({"explorer": False, "bridge": False, "primary_network": {"c_chain_config": {"apis": ["chain"]}}})
+        parse({"explorer": True, "bridge": True, "primary_network": {"c_chain_config": {"apis": ["logs", "subscription", "trace"]}}})
+        # Without `apis`, the C-Chain serves every default API.
+        parse({"bridge": True})
 
     def test_config_mappings(self):
         for args in (
@@ -314,6 +329,7 @@ class NodeConfigTest(unittest.TestCase):
                 "primary_network": {"c_chain_config": {"apis": ["chain"]}},
                 "l1": {"chain_config": {"log-level": "debug"}},
                 "explorer": False,
+                "bridge": False,
             }
         )
         self.assertEqual(

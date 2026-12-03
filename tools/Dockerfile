@@ -8,12 +8,12 @@
 # The setup scripts that call them live in static_files/scripts and are
 # mounted at run time, so a change to a script needs no rebuild.
 #
-# Debian 13: the platform-cli release needs glibc 2.38 or later.
-FROM debian@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+# Debian 13 (trixie-20261123): the platform-cli release needs glibc 2.38 or later.
+FROM debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2
 
 # The AvalancheGo binary of the node image, at the same digest as
 # IMAGES["avalanchego"] in src/config/constants.star (a test compares them).
-COPY --from=avaplatform/avalanchego@sha256:5181093d02d2a201e890f714f8b9ebb9677de9fd6155e9c391214f3918b41710 \
+COPY --from=avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b \
     /avalanchego/build/avalanchego /avalanchego/build/avalanchego
 
 # curl and jq come from the Debian snapshot that the base image names in its
@@ -24,12 +24,12 @@ RUN sed -i -E '/^# http:\/\/snapshot\.debian\.org/{s/^# /URIs: /;n;d}' /etc/apt/
     rm -rf /var/lib/apt/lists/*
 
 # Release archives, pinned by version and SHA-256 for each architecture.
-ARG PLATFORM_CLI_VERSION=2.4.0
-ARG PLATFORM_CLI_SHA256_AMD64=c6fe20838ab553f87a42a307d5174ca5e74dbe9a6ff81dca9ea2a34c4ad20cb6
-ARG PLATFORM_CLI_SHA256_ARM64=ac7ad46f383662786338eaf786386b056ed5cd4f854438bc13b3a482562abbd4
-ARG FOUNDRY_VERSION=v1.8.3
-ARG FOUNDRY_SHA256_AMD64=7ca48e6ca3cac1bce1403ca67e5bc1dc3bc1fd818199c9957c7165079c228568
-ARG FOUNDRY_SHA256_ARM64=93fc23be26c8a902ca58fe54aa6ca28c880b58af95d052674933161df7928e6d
+ARG PLATFORM_CLI_VERSION=3.0.0
+ARG PLATFORM_CLI_SHA256_AMD64=ffbf68b7a1d31c10991642fa512d2dd61d8dd3716401b847136edc5f10dc1638
+ARG PLATFORM_CLI_SHA256_ARM64=4dcfd41b2a485898c6d3b9e61f6d0a74fcb57b51f8a60372db89968dd17da345
+ARG FOUNDRY_VERSION=v1.10.1
+ARG FOUNDRY_SHA256_AMD64=577ba5548f74748c7e75bd324a98084b8812b1a34001b5c9527c832975ad06bc
+ARG FOUNDRY_SHA256_ARM64=a040ac0f6ec0953ede57a7a130d46b43f185a5167feb69856e37ef03710b230d
 RUN set -eu; \
     arch=$(dpkg --print-architecture); \
     case "$arch" in \

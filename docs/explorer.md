@@ -33,7 +33,7 @@ The API is on the same address, under `/api/v2`. The deployment manifest lists e
 | `explorer-db` | PostgreSQL 17 | Stores the index of every explorer, one database per chain. |
 | `c-chain-explorer-api`, `l1-<i>-explorer-api` | Blockscout 9.0.2 | Reads the chain from a node, writes the index, and serves the API. |
 | `c-chain-explorer-web`, `l1-<i>-explorer-web` | Blockscout frontend v2.3.5 | The web app. |
-| `c-chain-explorer`, `l1-<i>-explorer` | nginx 1.30.6 | The address to open. Sends `/api` and `/socket` to the API and every other path to the web app. |
+| `c-chain-explorer`, `l1-<i>-explorer` | nginx 1.30.8 | The address to open. Sends `/api` and `/socket` to the API and every other path to the web app. |
 
 The web app runs in the browser and calls the API at the address of the page. Kurtosis picks that address after the web app starts, so the web app's command adds lines to `/assets/envs.js` that read it from the browser's location bar. Open the proxy, not the web app: on its own address, the web app finds no API.
 
@@ -50,7 +50,7 @@ With `explorer: true`, the package changes the chain config of the C-Chain and o
 | `pruning-enabled` (C-Chain and L1) | `false` | The explorer reads balances at old blocks and replays old transactions. A pruned node keeps only recent state. |
 | `eth-apis` (L1) | the Subnet-EVM default plus `debug-tracer` | The explorer replays each transaction with `debug_traceTransaction` to find its internal calls. The C-Chain serves these methods by default. |
 
-Your own `c_chain_config` and `l1.chain_config` still apply. The package rejects a value that would hide data from the explorer: `pruning-enabled: true`, an `eth-apis` list without `debug-tracer`, or a C-Chain `apis` list without `trace`.
+Your own `c_chain_config` and `l1.chain_config` still apply. The package rejects a value that would hide data from the explorer: `pruning-enabled: true`, an `eth-apis` list without `debug-tracer`, or a C-Chain `apis` list without `trace`. It also rejects the C-Chain `eth-apis`, which AvalancheGo removed; set `apis` instead.
 
 ## The P-Chain and the X-Chain
 

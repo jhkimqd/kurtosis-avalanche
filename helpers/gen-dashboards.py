@@ -54,7 +54,7 @@ PRIMARY_CHAIN = PRIMARY_NODE + ', chain=~"$chain"'
 # The EVM of an L1 (Subnet-EVM) and of the C-Chain.
 L1_EVM = "avalanche_subnetevm_vm_eth_"
 C_EVM = "avalanche_evm_eth_"
-SAE = "avalanche_evm_transition_sae_"
+SAE = "avalanche_evm_sae_"
 
 # Counters of the signature aggregator for an aggregation that failed.
 AGGREGATOR_FAILURES = (

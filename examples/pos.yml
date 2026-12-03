@@ -179,16 +179,16 @@ explorer: true
 # Container images. Each default is pinned by digest in
 # src/config/constants.star. Set a key to test another version, for example:
 # images:
-#   avalanchego: avaplatform/avalanchego:v1.15.0   # Primary Network validators
-#   subnet_evm: avaplatform/subnet-evm:v1.15.0     # L1 nodes (AvalancheGo + Subnet-EVM)
-#   signature_aggregator: avaplatform/signature-aggregator:v0.6.0
-#   icm_relayer: avaplatform/icm-relayer:v1.8.2
+#   avalanchego: avaplatform/avalanchego:v1.15.3   # Primary Network validators
+#   subnet_evm: avaplatform/subnet-evm:v1.15.3     # L1 nodes (AvalancheGo + Subnet-EVM)
+#   signature_aggregator: avaplatform/signature-aggregator:v0.6.1
+#   icm_relayer: avaplatform/icm-relayer:v1.8.4
 #   alloy: grafana/alloy:v1.22.0
-#   grafana: grafana/grafana:13.3.1
-#   loki: grafana/loki:3.7.10
-#   prometheus: prom/prometheus:v3.2.1
+#   grafana: grafana/grafana:13.3.2
+#   loki: grafana/loki:3.7.11
+#   prometheus: prom/prometheus:v3.16.0
 #   blockscout: ghcr.io/blockscout/blockscout:9.0.2
 #   blockscout_frontend: ghcr.io/blockscout/frontend:v2.3.5
 #   postgres: postgres:17.12-alpine
-#   nginx: nginx:1.30.6-alpine
+#   nginx: nginx:1.30.8-alpine
 #   tools: avalanche-tools:local                   # Empty builds ./tools

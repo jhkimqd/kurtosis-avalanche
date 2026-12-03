@@ -147,6 +147,29 @@ def check(args):
     for key in ["subnet_config", "chain_config"]:
         _check_mapping(l1[key], "l1." + key)
 
+    # AvalancheGo v1.15.2 removed the C-Chain option `eth-apis`. The node
+    # ignores it with a log warning, so a list that the user sets there would
+    # have no effect.
+    if "eth-apis" in primary_network["c_chain_config"]:
+        fail(
+            "primary_network.c_chain_config.eth-apis was removed in AvalancheGo v1.15.2; set primary_network.c_chain_config.apis instead"
+        )
+
+    # The ICM relayer of the bridge reads the C-Chain logs with `eth_getLogs`
+    # (API "logs") and follows new ones with `eth_subscribe` (API
+    # "subscription"). A C-Chain `apis` list replaces the upstream default.
+    if args["bridge"] and "apis" in primary_network["c_chain_config"]:
+        apis = primary_network["c_chain_config"]["apis"]
+        if type(apis) != "list":
+            fail("primary_network.c_chain_config.apis must be a list of API names")
+        for name in ["logs", "subscription"]:
+            if name not in apis:
+                fail(
+                    'primary_network.c_chain_config.apis must include "{}" with bridge: true; the ICM relayer reads the C-Chain logs'.format(
+                        name
+                    )
+                )
+
     # A private L1 talks only to its validators and to listed node IDs. The
     # package generates the node IDs during the run, so the RPC nodes and the
     # signature aggregator could not be listed, and the deployment would hang.
@@ -174,19 +197,11 @@ def _check_explorer(args):
             )
 
     # The explorer needs the `debug_trace*` methods on every chain. On the
-    # C-Chain, `apis` selects them as "trace". The deprecated `eth-apis`
-    # applies only without `apis`; there "debug-tracer" and
-    # "debug-file-tracer" both select "trace" (vms/saevm/cchain/deprecated.go).
+    # C-Chain, `apis` selects them as "trace".
     c_chain = args["primary_network"]["c_chain_config"]
     if "apis" in c_chain:
         _check_api_list(
             c_chain["apis"], ["trace"], "primary_network.c_chain_config.apis"
-        )
-    elif "eth-apis" in c_chain:
-        _check_api_list(
-            c_chain["eth-apis"],
-            ["debug-tracer", "debug-file-tracer"],
-            "primary_network.c_chain_config.eth-apis",
         )
     # Subnet-EVM serves `debug_trace*` only with "debug-tracer".
     if "eth-apis" in args["l1"]["chain_config"]:

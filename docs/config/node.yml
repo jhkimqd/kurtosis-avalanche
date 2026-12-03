@@ -1,4 +1,4 @@
-# AvalancheGo node flags (v1.15.0): all 205 of them.
+# AvalancheGo node flags (v1.15.3): all 206 of them.
 #
 # This file is a reference, not an arguments file. To set a flag, copy its
 # line into your arguments file and remove the `#`. Set it under:
@@ -978,6 +978,10 @@ node_config:
   # Maximum number of historical profiles to keep.
   # Type: int.
   #profile-continuous-max-files: 5
+
+  # Sample 1 in n mutex contention events. 0 disables mutex profiling.
+  # Type: int.
+  #profile-continuous-mutex-fraction: 1
 
   # Path to the profile directory.
   # Type: string.
