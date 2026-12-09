@@ -1,4 +1,4 @@
-# Subnet config (AvalancheGo v1.15.3): how a node treats one L1 as a whole.
+# Subnet config (AvalancheGo v1.15.4): how a node treats one L1 as a whole.
 #
 # This file is a reference, not an arguments file. To set an option, copy its
 # lines into your arguments file under `l1.subnet_config` and remove the `#`.

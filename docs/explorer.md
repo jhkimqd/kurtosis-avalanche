@@ -66,7 +66,7 @@ call /ext/bc/P platform.getCurrentValidators '{}'                              #
 call /ext/bc/P platform.getCurrentValidators '{"subnetID":"<subnet-id>"}'      # validators of an L1
 call /ext/bc/P platform.getSubnet '{"subnetID":"<subnet-id>"}'                 # the L1 and its ValidatorManager
 call /ext/bc/P platform.getTx '{"txID":"<tx-id>","encoding":"json"}'
-call /ext/bc/X avm.getBalance '{"address":"X-custom18jma8ppw3nhx5r4ap8clazz0dps7rv5u9xde7p","assetID":"AVAX"}'
+call /ext/bc/X avm.getUTXOs '{"addresses":["X-custom18jma8ppw3nhx5r4ap8clazz0dps7rv5u9xde7p"],"encoding":"hex"}'   # unspent outputs (UTXOs) of the EWOQ account
 ```
 
 The deployment output holds the subnet ID and the blockchain ID of each L1.

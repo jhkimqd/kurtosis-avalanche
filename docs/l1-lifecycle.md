@@ -38,7 +38,7 @@ A validator named in step 3 holds no stake, because the staking contract does no
    - `SetL1ValidatorWeightTx` carries it to the P-Chain and sets the weight to 0.
    - `completeValidatorRemoval` returns the confirmation to the L1.
 4. `staking.sh finalize` checks that the P-Chain lists exactly the staked validators.
-5. The package waits 65 seconds and then removes the bootstrap nodes. The wait avoids a defect of AvalancheGo v1.15.3: a node that loses the connection to a validator too soon after its removal can no longer save its uptime data. `_wait_for_uptime_trackers` in `src/l1/launcher.star` has the details.
+5. The package removes the bootstrap nodes.
 
 The ValidatorManager lets the validator set change by at most 20% of its total weight per second. The number and the weight of the bootstrap validators follow from this limit: see the comment "PoS bootstrap validators" in `src/l1/launcher.star`.
 
@@ -72,7 +72,7 @@ Primary Network
   ...
   ok    validators on the P-Chain: 3
   ok    P-Chain height: 17
-  ok    X-Chain balance of the EWOQ account: 30000000000000000 nAVAX
+  ok    X-Chain UTXOs of the EWOQ account: 1
 C-Chain
   ok    chain ID: 88888
   ok    transfer of 1 wei, receipt status: 0x1

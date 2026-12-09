@@ -29,18 +29,18 @@ NODE_ROLE = struct(
 
 # Every image is pinned by digest. Override one with the `images` argument.
 IMAGES = {
-    # AvalancheGo v1.15.3. Runs the Primary Network validators.
-    "avalanchego": "avaplatform/avalanchego@sha256:73a87550a59c4b3c61b458168841f6bbb4bc23d3b3211fb436d1885ce1cc733b",
-    # AvalancheGo v1.15.3 with the Subnet-EVM plugin. Runs every L1 node.
-    "subnet_evm": "avaplatform/subnet-evm@sha256:17dab2a8af16ae6adcc51ec7b2d6cd2314b31de4d6ae1188e51a8d229afd2b45",
+    # AvalancheGo v1.15.4. Runs the Primary Network validators.
+    "avalanchego": "avaplatform/avalanchego@sha256:074601e111d19237e3f58207576b70058e8aebfa394dc7fde2a1348c461ecf12",
+    # AvalancheGo v1.15.4 with the Subnet-EVM plugin. Runs every L1 node.
+    "subnet_evm": "avaplatform/subnet-evm@sha256:8b00b31703bbad9ddf03459f75a1eebc609902f9a2fe3e80ed436b1bbaf6abe1",
     # Signature aggregator v0.6.1. Collects validator signatures for ICM messages.
     "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
     # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
     "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
     # Alloy v1.22.0. Collects the metrics and logs and sends them to the stores.
     "alloy": "grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
-    # Grafana v13.3.2. Shows the metrics and logs on dashboards.
-    "grafana": "grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101",
+    # Grafana v13.4.0. Shows the metrics and logs on dashboards.
+    "grafana": "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
     # Loki v3.7.11. Stores the logs.
     "loki": "grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
     # Prometheus v3.16.0. Stores the metrics.
@@ -141,11 +141,6 @@ POA_VALIDATOR_WEIGHT = 1000000
 # static_files/scripts/staking.sh: a stake of 1 token divided by a
 # weight-to-value factor of 5e12.
 POS_VALIDATOR_WEIGHT = 200000
-
-# Seconds that the bootstrap nodes of a PoS L1 keep running after the P-Chain
-# removed them: the 60 seconds between two validator set reads of Subnet-EVM,
-# plus a margin. See `_wait_for_uptime_trackers` in src/l1/launcher.star.
-UPTIME_TRACKER_SYNC_SECONDS = 65
 
 # Transfers sent on each L1 as a final smoke test.
 SMOKE_TRANSACTION_COUNT = 5

@@ -50,7 +50,7 @@ elif name == 'curl':
         'info.isBootstrapped': {'isBootstrapped': True},
         'platform.getCurrentValidators': {'validators': [{}, {}]},
         'platform.getHeight': {'height': 1},
-        'avm.getBalance': {'balance': 1},
+        'avm.getUTXOs': {'numFetched': '1', 'utxos': ['0x00'], 'encoding': 'hex'},
         'platform.getBlockchains': {'blockchains': [{'id': 'X'}, {'id': 'C'}]},
         'eth_chainId': hex(88888),
     }[method]

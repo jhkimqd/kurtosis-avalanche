@@ -26,7 +26,7 @@ The ValidatorManager address is predicted before the contract exists, because th
 
 - The devnet exercises the same contracts and P-Chain transactions as a production L1, including the PoA to PoS migration.
 - A PoS L1 with few validators is slow to start: one validator needs 20 bootstrap nodes, five need 4.
-- The bootstrap nodes keep running for 65 seconds after their removal from the P-Chain. Without this wait, a defect of AvalancheGo v1.15.0 stops the permanent nodes from saving uptime data (ava-labs/avalanchego#6310, fixed upstream after v1.15.3). Remove the wait when the pinned release has the fix.
+- The package removes the bootstrap nodes as soon as the P-Chain has removed them. AvalancheGo v1.15.0 to v1.15.3 needed a 65-second wait first: without it, the permanent nodes could no longer save uptime data (ava-labs/avalanchego#6310). v1.15.4 has the fix.
 - A bootstrap node keeps its data in its container, so it leaves no volume behind.
 - A genesis that gives the EWOQ account a nonce or code would move the manager address; `sanity_check.star` rejects it.
 - The staking rules (stake limits, durations, reward rate) are fixed in `static_files/scripts/staking.sh`. They are not arguments yet.

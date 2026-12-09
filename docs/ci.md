@@ -36,12 +36,12 @@ kurtosis enclave rm -f "$enclave"
 
 ## Version watch
 
-The **version watch** workflow runs daily at 06:43 UTC, on manual dispatch, and when its inputs change. It compares the recorded versions of both node images, the signature aggregator, ICM relayer, Alloy, Grafana, Loki, Prometheus, Kurtosis CLI, and Foundry with stable GitHub releases. ICM component releases are checked separately, excluding prerelease and network-specific tags.
+The **version watch** workflow runs daily at 06:43 UTC, on manual dispatch, and when its inputs change. It compares the recorded versions of both node images, the signature aggregator, ICM relayer, Alloy, Grafana, Loki, Prometheus, Kurtosis CLI, Foundry, and platform-cli with stable GitHub releases. ICM component releases are checked separately, excluding prerelease and network-specific tags.
 
 GitHub runs [scheduled workflows from the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Merge the workflows there to activate their daily schedules.
 
-New releases produce warning annotations, a job summary, and a `version-watch` artifact. An API failure fails the job and marks the affected component as unavailable. Missing or malformed pins also fail the job with an error report. The watch never edits pins. A notice is a prompt for a compatibility review, not proof that a newer image can replace the pinned one. GitHub Actions updates are proposed separately by Dependabot.
+A newer stable release fails the job (ADR 0021). Each one produces an error annotation, a line in the job summary, and a line in the `version-watch` artifact. An API failure also fails the job and marks the affected component as unavailable. Missing or malformed pins fail the job with an error report. The watch never edits pins: review the release notes, bump the pin as "Where to make a change" in `AGENTS.md` describes, and run both examples live. A release is a prompt for that review, not proof that a newer image can replace the pinned one. GitHub Actions updates are proposed separately by Dependabot.
 
-Run the same report locally with `python3 helpers/watch-versions.py`; an optional `GITHUB_TOKEN` raises the public API rate limit.
+Run the same report locally with `python3 helpers/watch-versions.py`; it exits with status 1 while an update is available. An optional `GITHUB_TOKEN` raises the public API rate limit.
 
 The workflow structure follows the deployment, monitoring, and artifact collection patterns in [kurtosis-cdk](https://github.com/0xPolygon/kurtosis-cdk/tree/main/.github) and [kurtosis-pos](https://github.com/0xPolygon/kurtosis-pos/tree/main/.github).

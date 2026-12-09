@@ -134,7 +134,7 @@ DEFAULT_NODE_CONFIG = {
 # The values below are those of Avalanche Mainnet, decoded from its block
 # headers: 4,000,000 gas per second (a block gas limit of 80,000,000), 700 ms,
 # and 7.5 gwei. A new chain starts from the protocol's initial values
-# (1,000,000 gas per second, 2000 ms, 1 wei; vms/saevm/cchain/dynamic) and
+# (1,000,000 gas per second, 2000 ms, 1 wei; vms/evm/imp/dynamic) and
 # needs many blocks to reach the votes: about 1,400 for the gas target, 5,500
 # for the delay, and 118,000 for the price, which doubles at most once per
 # 3,600 blocks. docs/network-parameters.md compares them with Fuji.
