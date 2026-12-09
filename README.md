@@ -58,7 +58,7 @@ flowchart TB
 ## Requirements
 
 - A running [Docker](https://docs.docker.com/get-docker/) runtime.
-- The [Kurtosis CLI](https://docs.kurtosis.com/install) with its default Docker backend. CI uses version 1.18.2.
+- The [Kurtosis CLI](https://docs.kurtosis.com/install) with its default Docker backend. CI uses version 1.23.0.
 - Enough CPU, memory, and disk for your chosen topology. More validators and L1s require more resources.
 
 The first run downloads images and builds the tools image from released tools: AvalancheGo, [platform-cli](https://github.com/ava-labs/platform-cli), and Foundry's `cast`. Default images are pinned by digest in [constants.star](src/config/constants.star):

@@ -6,8 +6,8 @@ runs:
     - name: Install Kurtosis and test dependencies
       shell: bash
       env:
-        KURTOSIS_VERSION: 1.18.2
-        KURTOSIS_SHA256: 6522717e33ede4e08b5fd3f2a47689c016c045075777c938f43d4b94e17c760d
+        KURTOSIS_VERSION: 1.23.0
+        KURTOSIS_SHA256: 3748766a91fd862345ea03f5b059dc9c25d9d266deb43d0f0fafafd934a4e229
       run: |
         sudo apt-get update
         sudo apt-get install -y curl jq python3-yaml
