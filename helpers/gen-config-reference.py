@@ -505,7 +505,7 @@ def main():
     )
     (OUTPUT / "c-chain.yml").write_text(
         chain_reference(
-            checkout, commit, "vms/saevm/cchain",
+            checkout, commit, "vms/evm/imp/cchain",
             [
                 "# C-Chain chain config ({}).".format(version),
                 "#",
@@ -514,16 +514,12 @@ def main():
                 "# and remove the `#`. The value on each line is the default; a line without",
                 "# a value is not set by default.",
                 "#",
-                "# AvalancheGo {} holds two C-Chain VMs: Coreth for the blocks before the".format(version),
-                "# Helicon upgrade, and the SAE VM for the blocks after it. Helicon is active",
-                "# from the first block of this devnet, so the SAE VM runs the chain. It",
-                "# knows only the options below. It ignores an option of the earlier Coreth",
-                "# config and names it in a log warning. The package rejects the removed",
-                "# `eth-apis`: set `apis` instead. A list in `apis` replaces the default;",
-                "# with `bridge: true` it must include `logs` and `subscription`.",
-                "#",
-                "# On the first start, Coreth also reads this file once, before the SAE VM",
-                "# takes over. Coreth ignores the options that it does not know.",
+                "# AvalancheGo {} runs the C-Chain with one VM, the SAE VM".format(version),
+                "# (vms/evm/imp/cchain). It knows only the options below. It ignores any",
+                "# other option, such as one of the earlier Coreth config, and names it in a",
+                "# log warning. The package rejects the removed `eth-apis`: set `apis`",
+                "# instead. A list in `apis` replaces the default; with `bridge: true` it",
+                "# must include `logs` and `subscription`.",
             ],
             ["primary_network", "c_chain_config"],
             {

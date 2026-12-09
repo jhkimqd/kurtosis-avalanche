@@ -1,4 +1,4 @@
-# P-Chain and X-Chain chain configs (AvalancheGo v1.15.3).
+# P-Chain and X-Chain chain configs (AvalancheGo v1.15.4).
 #
 # This file is a reference, not an arguments file. To set an option, copy its
 # lines into your arguments file under `primary_network.p_chain_config` or

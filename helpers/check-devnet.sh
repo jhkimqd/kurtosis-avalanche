@@ -140,8 +140,11 @@ if kurtosis files download "$enclave" network-description "$work/description" >/
 else
     fail "the enclave has no network-description artifact"
 fi
-balance=$(api primary-0 /ext/bc/X avm.getBalance '{"address":"X-custom18jma8ppw3nhx5r4ap8clazz0dps7rv5u9xde7p","assetID":"AVAX"}' | jq -r '.balance // empty')
-if [[ $balance =~ ^[1-9][0-9]*$ ]]; then pass "X-Chain balance of the EWOQ account: $balance nAVAX"; else fail "the EWOQ account has no X-Chain balance"; fi
+# The X-Chain API has no balance method since AvalancheGo v1.15.4. A UTXO
+# (unspent transaction output) always holds a positive amount, so one UTXO
+# shows that the account holds funds.
+utxos=$(api primary-0 /ext/bc/X avm.getUTXOs '{"addresses":["X-custom18jma8ppw3nhx5r4ap8clazz0dps7rv5u9xde7p"],"encoding":"hex"}' | jq -r '.numFetched // empty')
+if [[ $utxos =~ ^[1-9][0-9]*$ ]]; then pass "X-Chain UTXOs of the EWOQ account: $utxos"; else fail "the EWOQ account has no X-Chain UTXO"; fi
 
 echo "C-Chain"
 check_evm "$(jq -r .primary_network.c_chain_rpc_url "$manifest")" "$(jq -r .primary_network.c_chain_id "$manifest")"

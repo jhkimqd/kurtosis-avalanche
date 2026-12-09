@@ -1,4 +1,4 @@
-# Subnet-EVM genesis (v1.15.3): the rules and the first state of the L1 chain.
+# Subnet-EVM genesis (v1.15.4): the rules and the first state of the L1 chain.
 #
 # This file is a reference, not an arguments file. To set an option, copy its
 # lines into your arguments file under `l1.genesis` and remove the `#`.

@@ -72,7 +72,7 @@ Primary Network
   ...
   ok    validators on the P-Chain: 3
   ok    P-Chain height: 17
-  ok    X-Chain balance of the EWOQ account: 30000000000000000 nAVAX
+  ok    X-Chain UTXOs of the EWOQ account: 1
 C-Chain
   ok    chain ID: 88888
   ok    transfer of 1 wei, receipt status: 0x1

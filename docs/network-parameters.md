@@ -37,7 +37,7 @@ The package funds each L1 validator with 100 AVAX on the P-Chain. At the minimum
 
 ## C-Chain
 
-Since the Helicon upgrade the C-Chain has no fixed gas limit or block time. Each validator votes for three values when it builds a block, and every block moves each value a bounded step toward the votes (`vms/saevm/cchain/dynamic`):
+Since the Helicon upgrade the C-Chain has no fixed gas limit or block time. Each validator votes for three values when it builds a block, and every block moves each value a bounded step toward the votes (`vms/evm/imp/dynamic`):
 
 - `gas-target`: the gas per second at which the gas price stays stable (ACP-176). The block gas limit is 20 times the target.
 - `min-delay-target`: the minimum time between two blocks, in milliseconds (ACP-226).
@@ -52,7 +52,7 @@ The devnet validators vote for the Mainnet values (`DEFAULT_C_CHAIN_CONFIG` in `
 | Minimum block delay | 700 ms | 700 ms | 900 ms | 2,000 ms | about 5,500 |
 | Minimum gas price | 7.5 gwei | 7.5 gwei | 10 wei | 1 wei | about 118,000 |
 
-The genesis cannot set the three values: `vms/saevm/cchain/genesis.go` always writes the initial ones. A new devnet therefore starts at the initial values and reaches the Mainnet values only after the number of blocks in the last column. The C-Chain builds a block only when it has a transaction to include: after `examples/pos.yml` it holds about 11 blocks, and after `examples/poa.yml` none. A devnet therefore runs close to the initial values until it has carried many transactions. The price changes slowest: it doubles at most once per 3,600 blocks.
+The genesis cannot set the three values: `vms/evm/imp/cchain/genesis.go` always writes the initial ones. A new devnet therefore starts at the initial values and reaches the Mainnet values only after the number of blocks in the last column. The C-Chain builds a block only when it has a transaction to include: after `examples/pos.yml` it holds about 11 blocks, and after `examples/poa.yml` none. A devnet therefore runs close to the initial values until it has carried many transactions. The price changes slowest: it doubles at most once per 3,600 blocks.
 
 To vote like Fuji, set the three keys in `primary_network.c_chain_config`:
 
@@ -77,7 +77,7 @@ curl -s -H 'Content-Type: application/json' \
   jq '.result | {gasLimit, targetExponent, minDelayExcess, minPriceExponent}'
 ```
 
-The functions of `vms/saevm/cchain/dynamic` turn the exponents into values:
+The functions of `vms/evm/imp/dynamic` turn the exponents into values:
 
 | Value | Formula |
 | --- | --- |
@@ -104,7 +104,7 @@ Sources:
 
 - Avalanche CLI v1.9.7: `pkg/vm/evm_settings.go`, `pkg/vm/fees.go`, and `pkg/vm/evm_prompts.go`, and `StarterFeeConfig` in `vm/evm_settings.go` of `avalanche-tooling-sdk-go`. Its test and production defaults select "low throughput" with constant gas prices. That sets `gasLimit` to 8,000,000 (the prompt text says 12 million) and `targetGas` to 5 times the gas limit, so that the base fee never rises.
 - Builder Console: `components/toolbox/components/genesis/FeeConfig.tsx` and `components/toolbox/console/layer-1/create/GenesisBuilder.tsx` in `ava-labs/builders-hub`.
-- Minimum block delay: 0 for `initialMinDelayMS` selects the ACP-226 initial value of 2,000 ms (`vms/evm/acp226`). The Builder Console node setup also uses 2,000 ms for `min-delay-target`.
+- Minimum block delay: 0 for `initialMinDelayMS` selects the ACP-226 initial value of 2,000 ms (`graft/evm/acp226`). The Builder Console node setup also uses 2,000 ms for `min-delay-target`.
 
 The Granite upgrade replaced the block gas cost with the ACP-226 minimum block delay. On this devnet the block gas cost is always 0, but Subnet-EVM still requires `targetBlockRate`, `minBlockGasCost`, `maxBlockGasCost`, and `blockGasCostStep` to be valid.
 
