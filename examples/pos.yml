@@ -184,7 +184,7 @@ explorer: true
 #   signature_aggregator: avaplatform/signature-aggregator:v0.6.1
 #   icm_relayer: avaplatform/icm-relayer:v1.8.4
 #   alloy: grafana/alloy:v1.22.0
-#   grafana: grafana/grafana:13.3.2
+#   grafana: grafana/grafana:13.4.0
 #   loki: grafana/loki:3.7.11
 #   prometheus: prom/prometheus:v3.16.0
 #   blockscout: ghcr.io/blockscout/blockscout:9.0.2
