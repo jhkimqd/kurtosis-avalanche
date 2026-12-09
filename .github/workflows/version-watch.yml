@@ -10,6 +10,7 @@ on:
       - helpers/watch-versions.py
       - src/config/constants.star
       - contracts/Dockerfile
+      - tools/Dockerfile
   pull_request:
     paths:
       - .github/workflows/version-watch.yml
@@ -17,6 +18,7 @@ on:
       - helpers/watch-versions.py
       - src/config/constants.star
       - contracts/Dockerfile
+      - tools/Dockerfile
 permissions:
   contents: read
 concurrency:

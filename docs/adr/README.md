@@ -14,7 +14,7 @@ An ADR records one decision that shapes this package: the situation, the choice,
 | [0008](0008-testing.md) | Test Starlark logic in Python and the real interpreter with dry runs |
 | [0009](0009-pinned-dependencies.md) | Pin every image and contract artifact |
 | [0010](0010-hosted-functionality-tests.md) | Run live functionality tests on hosted CI runners |
-| [0011](0011-report-upstream-releases.md) | Report upstream releases without changing pins |
+| [0011](0011-report-upstream-releases.md) | Report upstream releases without changing pins (superseded by 0021) |
 | [0012](0012-daily-nightly-icm-tests.md) | Run daily release reports and nightly application delivery tests |
 | [0013](0013-observability-stack.md) | Collect metrics and logs with Alloy, and show them in Grafana |
 | [0014](0014-block-explorer.md) | Add an optional Blockscout explorer for each EVM chain, pinned to its newest public GPL images |
@@ -24,6 +24,7 @@ An ADR records one decision that shapes this package: the situation, the choice,
 | [0018](0018-existing-tools-and-shell-scripts.md) | Sign with platform-cli and cast from shell scripts, not a Go tool of the package |
 | [0019](0019-random-host-ports.md) | Publish every port on a random host port, and print the addresses with a script |
 | [0020](0020-mainnet-network-parameters.md) | Copy the Mainnet network parameters, and start each L1 from the upstream fee config |
+| [0021](0021-fail-on-upstream-releases.md) | Fail the version watch while a pin is behind a stable release |
 
 ## Add an ADR
 

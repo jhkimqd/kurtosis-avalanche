@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Report newer stable upstream releases without changing the package pins."""
+"""Fail when a pinned dependency has a newer stable upstream release.
+
+The script never changes a pin. It writes a Markdown report and exits with
+status 1 when a newer stable release exists or a check cannot run.
+"""
 
 import argparse
 from functools import cache
@@ -109,10 +113,15 @@ def latest_release(repo, prefix, fetch):
 
 
 def report(current_pins, fetch):
-    """Return a Markdown report and errors; updates produce workflow warnings."""
-    lines = ["# Upstream version watch", "", "Pins remain unchanged. Review compatibility before upgrading.", "",
-             "| Component | Pinned | Latest stable | Status |", "| --- | --- | --- | --- |"]
+    """Return a Markdown report, the failed checks, and the available updates.
+
+    Each update also produces a workflow error annotation.
+    """
+    lines = ["# Upstream version watch", "",
+             "The watch fails while a pin is behind the latest stable release. Review the release, then bump the pin.",
+             "", "| Component | Pinned | Latest stable | Status |", "| --- | --- | --- | --- |"]
     errors = []
+    updates = []
     for name, repo, prefix, current in current_pins:
         try:
             tag = latest_release(repo, prefix, fetch)
@@ -122,26 +131,30 @@ def report(current_pins, fetch):
             link = "https://github.com/" + repo + "/releases/tag/" + quote(tag, safe="")
             lines.append(f"| {name} | {current} | [{latest}]({link}) | {status} |")
             if comparison > 0:
-                print(f"::warning title=Version watch::{name}: {current} -> {latest}")
+                updates.append(f"{name}: {current} -> {latest}")
+                print(f"::error title=Version watch::{name}: {current} -> {latest}")
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             errors.append(f"{name}: {error}")
             lines.append(f"| {name} | {current} | Unavailable | Check failed |")
+    if updates:
+        lines.extend(["", "Updates available:", ""] + ["- " + update for update in updates])
     if errors:
         lines.extend(["", "Upstream checks failed:", ""] + ["- " + error for error in errors])
-    return "\n".join(lines) + "\n", errors
+    return "\n".join(lines) + "\n", errors, updates
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="also write the Markdown report to this file")
     args = parser.parse_args()
+    updates = []
     try:
         current_pins = pins(ROOT)
     except (OSError, ValueError) as error:
         errors = [str(error)]
         text = "# Upstream version watch\n\nCould not read pinned versions: " + str(error) + "\n"
     else:
-        text, errors = report(current_pins, github_client(os.environ.get("GITHUB_TOKEN")))
+        text, errors, updates = report(current_pins, github_client(os.environ.get("GITHUB_TOKEN")))
     print(text)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -149,7 +162,7 @@ def main():
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as output:
             output.write(text)
-    return 1 if errors else 0
+    return 1 if errors or updates else 0
 
 
 if __name__ == "__main__":
