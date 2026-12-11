@@ -37,8 +37,8 @@ IMAGES = {
     "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
     # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
     "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
-    # Alloy v1.22.0. Collects the metrics and logs and sends them to the stores.
-    "alloy": "grafana/alloy@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
+    # Alloy v1.22.1. Collects the metrics and logs and sends them to the stores.
+    "alloy": "grafana/alloy@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9",
     # Grafana v13.4.0. Shows the metrics and logs on dashboards.
     "grafana": "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
     # Loki v3.7.11. Stores the logs.
