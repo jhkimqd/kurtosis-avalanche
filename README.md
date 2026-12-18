@@ -71,10 +71,10 @@ The first run downloads images and builds the tools image from released tools: A
 | AvalancheGo with Subnet-EVM, for the L1 nodes | v1.15.4 |
 | Signature aggregator | v0.6.1 |
 | ICM relayer | v1.8.4 |
-| Alloy | v1.22.1 |
+| Alloy | v1.23.0 |
 | Grafana | v13.4.0 |
 | Loki | v3.7.11 |
-| Prometheus | v3.16.0 |
+| Prometheus | v3.17.0 |
 | Blockscout, with `explorer` | 9.0.2, frontend v2.3.5 |
 | PostgreSQL, with `explorer` | 17.12 |
 | nginx, with `explorer` | 1.30.8 |
