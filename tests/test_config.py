@@ -361,7 +361,7 @@ class ArgumentsFilesTest(unittest.TestCase):
     def files(self):
         files = sorted(ROOT.glob("examples/*.yml")) + sorted(ROOT.glob(".github/configs/*.yml"))
         self.assertEqual(
-            [file.name for file in sorted(ROOT.glob("examples/*.yml"))], ["poa.yml", "pos.yml"]
+            [file.name for file in sorted(ROOT.glob("examples/*.yml"))], ["fuji.yml", "poa.yml", "pos.yml"]
         )
         return files
 
@@ -375,7 +375,7 @@ class ArgumentsFilesTest(unittest.TestCase):
         # The example names every argument. The `images` defaults are long
         # digests; the example shows that argument as a comment.
         self.assertEqual(set(written), set(input_parser.DEFAULT_ARGS) - {"images"})
-        for section in ("primary_network", "l1"):
+        for section in ("fuji", "primary_network", "l1"):
             self.assertEqual(set(written[section]), set(input_parser.DEFAULT_ARGS[section]))
         example = parse(written)
         defaults = parse({})
@@ -440,3 +440,71 @@ class ContractArtifactTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# A key of the right form. It is not funded anywhere.
+FUJI_KEY = "0x" + "ab" * 32
+
+
+class FujiArgumentsTest(unittest.TestCase):
+    def fuji(self, **sections):
+        args = {"network": "fuji", "fuji": {"private_key": FUJI_KEY}, "l1": {"validator_management": "poa"}}
+        for key, value in sections.items():
+            args[key] = dict(args.get(key, {}), **value) if isinstance(value, dict) else value
+        return args
+
+    def test_the_default_is_a_local_network(self):
+        args = parse({})
+        self.assertEqual(args["network"], "local")
+        self.assertEqual(args["fuji"]["validator_balance"], 0.1)
+        self.assertEqual(args["fuji"]["private_key"], "0x" + "0" * 64)
+
+    def test_fuji_nodes_get_only_the_flags_that_fuji_allows(self):
+        args = parse(self.fuji(l1={"node_config": {"log-level": "debug"}}))
+        self.assertEqual(args["primary_network"]["node_config"], input_parser.DEFAULT_FUJI_NODE_CONFIG)
+        self.assertEqual(
+            args["l1"]["node_config"], input_parser.DEFAULT_FUJI_NODE_CONFIG | {"log-level": "debug"}
+        )
+        # AvalancheGo fixes the fees, the staking limits, and the consensus of Fuji.
+        for flag in ("validator-fees-min-price", "min-stake-duration", "snow-sample-size"):
+            self.assertNotIn(flag, args["l1"]["node_config"])
+        self.assertTrue(args["l1"]["node_config"]["network-allow-private-ips"])
+
+    def test_fuji_takes_proof_of_authority_only(self):
+        for mode in ("native-pos", "erc20-pos"):
+            with self.subTest(mode=mode), self.assertRaises(starlark.Fail):
+                parse(self.fuji(l1={"validator_management": mode}))
+
+    def test_invalid_fuji_arguments(self):
+        for fuji in (
+            {"private_key": "0x1234"},
+            {"private_key": "ab" * 33},
+            {"private_key": "0x" + "zz" * 32},
+            {"private_key": 12},
+            {"validator_balance": 0},
+            {"validator_balance": 11},
+            {"validator_balance": "0.1"},
+            {"c_chain_rpc_url": "api.avax-test.network"},
+            {"c_chain_ws_url": "https://api.avax-test.network/ext/bc/C/ws"},
+            {"funded": True},
+        ):
+            with self.subTest(fuji=fuji), self.assertRaises(starlark.Fail):
+                parse(self.fuji(fuji=fuji))
+        # A local network checks the form of the Fuji arguments too.
+        with self.assertRaises(starlark.Fail):
+            parse({"fuji": {"private_key": "0x12"}})
+
+    def test_an_error_never_repeats_the_key(self):
+        key = "0x" + "ab" * 31 + "zz"
+        with self.assertRaises(starlark.Fail) as error:
+            parse(self.fuji(fuji={"private_key": key}))
+        self.assertNotIn("ab" * 31, str(error.exception))
+
+    def test_redacted_hides_the_key_and_keeps_the_rest(self):
+        args = parse(self.fuji())
+        shown = input_parser.redacted(args)
+        self.assertEqual(shown["fuji"]["private_key"], input_parser.REDACTED)
+        self.assertEqual(args["fuji"]["private_key"], FUJI_KEY)
+        self.assertEqual({key: value for key, value in shown.items() if key != "fuji"},
+                         {key: value for key, value in args.items() if key != "fuji"})
+        self.assertNotIn(FUJI_KEY[2:], json.dumps(shown))

@@ -44,7 +44,35 @@ DEFAULT_L1_ARGS = {
     "node_config": {},
 }
 
+# With `network: fuji`, the L1s attach to Fuji, the public Avalanche test
+# network, instead of a local Primary Network (ADR 0022, docs/fuji.md).
+DEFAULT_FUJI_ARGS = {
+    # Private key of a funded Fuji account: 0x and 64 hex digits. It pays the
+    # P-Chain fees, the P-Chain balance of each L1 validator, and the gas of
+    # the bridge contracts on the Fuji C-Chain. The package never prints it and
+    # redacts it in the manifest. The placeholder below is not a usable key:
+    # the deployment stops before its first transaction until you replace it.
+    # Never commit a funded key.
+    "private_key": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    # P-Chain balance of each L1 validator, in AVAX, from 0.01 to 10. The
+    # P-Chain takes a fee of at least 512 nAVAX per second from it, so 0.1
+    # AVAX keeps a validator active for about 2.2 days. The key owns what is
+    # left; `fuji.sh reclaim` returns it (docs/fuji.md).
+    "validator_balance": 0.1,
+    # Public endpoints of the Fuji C-Chain. The bridge, its relayer, and the
+    # nightly test use them; a local Fuji node follows only the P-Chain. The
+    # RPC URL must belong to an AvalancheGo API (/ext/info beside it).
+    "c_chain_rpc_url": "https://api.avax-test.network/ext/bc/C/rpc",
+    "c_chain_ws_url": "wss://api.avax-test.network/ext/bc/C/ws",
+}
+
 DEFAULT_ARGS = {
+    # The Primary Network that the L1s attach to: "local" starts one in the
+    # enclave; "fuji" attaches to the public Fuji test network. See
+    # `constants.NETWORK`.
+    "network": constants.NETWORK.local,
+    # Settings of `network: fuji`. Ignored for a local network.
+    "fuji": DEFAULT_FUJI_ARGS,
     "primary_network": DEFAULT_PRIMARY_NETWORK_ARGS,
     "l1": DEFAULT_L1_ARGS,
     # AvalancheGo flags of every node. A `node_config` inside `primary_network`
@@ -114,6 +142,24 @@ DEFAULT_NODE_CONFIG = {
     "validator-fees-excess-conversion-constant": 1246488515,
     # An X-Chain CreateAssetTx costs 0.01 AVAX, in nAVAX (LocalParams: 0.001).
     "create-asset-tx-fee": 10000000,
+}
+
+
+# AvalancheGo flags of every node of a Fuji deployment, in place of
+# `DEFAULT_NODE_CONFIG`. AvalancheGo fixes the fees, the staking limits, and
+# the consensus of Fuji, so only the flags below remain. `node_config` can
+# override any of them.
+DEFAULT_FUJI_NODE_CONFIG = {
+    "api-admin-enabled": True,
+    "http-allowed-hosts": "*",
+    "health-check-frequency": "2s",
+    "system-tracker-disk-required-available-space-percentage": 0,
+    "system-tracker-disk-warning-available-space-percentage": 0,
+    "proposervm-use-current-height": True,
+    # Every node of the enclave has a private IP address. On Fuji, AvalancheGo
+    # ignores the private address of a peer unless this is true, so the L1
+    # nodes could not find each other.
+    "network-allow-private-ips": True,
 }
 
 
@@ -190,16 +236,21 @@ def parse(input_args):
     input_args = _with_defaults(input_args, DEFAULT_ARGS, "the arguments")
     args = {}
     for key, default in DEFAULT_ARGS.items():
-        if key in ["primary_network", "l1", "images"]:
+        if key in ["fuji", "primary_network", "l1", "images"]:
             args[key] = _with_defaults(input_args[key], default, key)
         else:
             args[key] = input_args[key]
 
     sanity_check.check(args)
 
-    # Later layers win: package defaults, `node_config`, then the section.
+    # Later layers win: package defaults, `node_config`, then the section. In
+    # a Fuji deployment, `primary_network.node_config` applies to the local
+    # Fuji node.
+    defaults = DEFAULT_NODE_CONFIG
+    if args["network"] == constants.NETWORK.fuji:
+        defaults = DEFAULT_FUJI_NODE_CONFIG
     for section in ["primary_network", "l1"]:
-        node_config = dict(DEFAULT_NODE_CONFIG)
+        node_config = dict(defaults)
         node_config.update(args["node_config"])
         node_config.update(args[section]["node_config"])
         args[section]["node_config"] = node_config
@@ -233,3 +284,22 @@ def _with_defaults(input_args, defaults, label):
         value = input_args.get(key)
         args[key] = default if value == None else value
     return args
+
+
+# Text that replaces a secret argument in the manifest.
+REDACTED = "<redacted>"
+
+
+def redacted(args):
+    """Returns parsed arguments without secrets, for the manifest.
+
+    Args:
+        args: the result of `parse`.
+    Returns:
+        A copy of `args` with `fuji.private_key` replaced by `REDACTED`.
+    """
+    fuji = dict(args["fuji"])
+    fuji["private_key"] = REDACTED
+    result = dict(args)
+    result["fuji"] = fuji
+    return result

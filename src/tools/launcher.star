@@ -26,31 +26,86 @@ STATIC_FILES_PATH = "/fixtures"
 # The setup scripts (static_files/scripts). A user can change a script there
 # and run it again without a rebuild.
 SCRIPTS_PATH = STATIC_FILES_PATH + "/scripts"
+# Directory of the funded Fuji key, in a Fuji deployment only. lib.sh reads
+# the file `key` in it (FUJI_KEY_FILE).
+FUJI_KEY_PATH = "/secrets/fuji"
+# How long a setup script waits for a transaction, a node, or a relayed
+# message, in seconds. On Fuji, every L1 node first syncs the Fuji P-Chain.
+FUJI_WAIT_SECONDS = "2700"
 
 
 def launch(plan, args):
-    """Starts the tools service. It idles until the package runs a command."""
+    """Starts the tools service. It idles until the package runs a command.
+
+    With `network: fuji`, it also mounts the funded Fuji key as a file and
+    checks the key and its balances before any node starts.
+    """
     static_files = plan.upload_files(name="static-files", src="../../static_files")
     image = args["images"]["tools"]
     if image == "":
         image = ImageBuildSpec(
             image_name="avalanche-tools:local", build_context_dir="../../tools"
         )
+    files = {
+        STATIC_FILES_PATH: static_files,
+        STATE_PATH: Directory(persistent_key="tools-state"),
+    }
+    # The scripts sign only where TOOLS_INSTANCE is set. It guards against an
+    # accidental run of a script outside the tools service.
+    env_vars = {"TOOLS_INSTANCE": "devnet"}
+    is_fuji = args["network"] == constants.NETWORK.fuji
+    if is_fuji:
+        # The key reaches the service as a file, not as an argument of a
+        # command: Kurtosis prints the commands that it runs. It also leaves
+        # the environment of the service clean. Kurtosis shows the content of
+        # a template only with `--verbosity detailed`.
+        files[FUJI_KEY_PATH] = plan.render_templates(
+            name="fuji-key",
+            config={
+                "key": struct(
+                    template="{{.content}}",
+                    data={"content": args["fuji"]["private_key"]},
+                )
+            },
+            description="Storing the funded Fuji key for the tools service",
+        )
+        env_vars.update(
+            {
+                "AVALANCHE_NETWORK_ID": str(constants.FUJI_NETWORK_ID),
+                "FUJI_KEY_FILE": FUJI_KEY_PATH + "/key",
+                "C_CHAIN_RPC_URL": args["fuji"]["c_chain_rpc_url"],
+                "C_CHAIN_WS_URL": args["fuji"]["c_chain_ws_url"],
+                "WAIT_SECONDS": FUJI_WAIT_SECONDS,
+                # The node that follows Fuji. Its node ID, generated for this
+                # deployment, is part of the deployment identity (lib.sh).
+                "FUJI_NODE_URI": "http://%s:%d"
+                % (constants.FUJI_NODE_NAME, constants.NODE_HTTP_PORT_NUMBER),
+            }
+        )
     plan.add_service(
         name=SERVICE_NAME,
         config=ServiceConfig(
             image=image,
-            files={
-                STATIC_FILES_PATH: static_files,
-                STATE_PATH: Directory(persistent_key="tools-state"),
-            },
-            # The scripts sign only where this variable is set. It guards
-            # against an accidental run of a script outside the tools service.
-            env_vars={"TOOLS_INSTANCE": "devnet"},
+            files=files,
+            env_vars=env_vars,
             entrypoint=["sleep"],
             cmd=["infinity"],
         ),
     )
+    if is_fuji:
+        l1_args = args["l1"]
+        run_script(
+            plan,
+            "Checking the funded Fuji key and its balances",
+            "fuji.sh",
+            [
+                "preflight",
+                str(l1_args["count"] * l1_args["validator_count"]),
+                str(args["fuji"]["validator_balance"]),
+                str(l1_args["count"]),
+                json.encode(args["bridge"]),
+            ],
+        )
 
 
 def run(plan, description, command):
@@ -97,19 +152,29 @@ def generate_network(plan, node_count, primary_validator_count):
 
     Args:
         node_count: total number of nodes the deployment will ever start.
-        primary_validator_count: the first nodes become Primary Network validators.
+        primary_validator_count: the first nodes become Primary Network
+            validators. 0 generates the node keys only, for a Fuji deployment:
+            AvalancheGo knows the genesis of Fuji.
     Returns:
         struct(artifact, bootstrap_node_id): the files to mount at `/network`
         and the node ID of node 0, which every other node syncs from.
     """
-    run_script(
-        plan,
-        "Generating the Primary Network genesis and {} node identities".format(
-            node_count
-        ),
-        "network.sh",
-        ["prepare", NETWORK_PATH, str(node_count), str(primary_validator_count)],
-    )
+    if primary_validator_count == 0:
+        run_script(
+            plan,
+            "Generating {} node identities".format(node_count),
+            "network.sh",
+            ["identities", NETWORK_PATH, str(node_count)],
+        )
+    else:
+        run_script(
+            plan,
+            "Generating the Primary Network genesis and {} node identities".format(
+                node_count
+            ),
+            "network.sh",
+            ["prepare", NETWORK_PATH, str(node_count), str(primary_validator_count)],
+        )
     artifact = plan.store_service_files(
         name="network", service_name=SERVICE_NAME, src=NETWORK_PATH
     )

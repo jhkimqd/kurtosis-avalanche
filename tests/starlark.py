@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 _TYPE_NAMES = {
     bool: "bool",
     int: "int",
+    float: "float",
     str: "string",
     dict: "dict",
     list: "list",

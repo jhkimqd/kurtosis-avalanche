@@ -14,6 +14,8 @@ def run(plan, args={}):
 
     The Primary Network (P-, X-, and C-Chain) stands in for Avalanche Mainnet.
     Each L1 is a Subnet-EVM blockchain that the package registers on its P-Chain.
+    With `network: fuji`, the L1s register on the P-Chain of Fuji, the public
+    test network, instead (docs/fuji.md).
 
     Args:
         args: package arguments. `src/config/input_parser.star` defines every
@@ -22,15 +24,19 @@ def run(plan, args={}):
         The deployment manifest: endpoints, IDs, and contract addresses.
     """
     args = input_parser.parse(args)
-    primary_validator_count = args["primary_network"]["validator_count"]
+    is_fuji = args["network"] == constants.NETWORK.fuji
+    # Nodes before the first L1 node: the Primary Network validators, or the
+    # one local Fuji node.
+    primary_node_count = len(primary_network_launcher.planned_nodes(args))
     l1_node_count = l1_launcher.node_count(args["l1"])
 
     # 1. Start the tools service and generate the genesis and all node keys.
+    #    On Fuji, only the node keys: AvalancheGo knows the genesis of Fuji.
     tools.launch(plan, args)
     network = tools.generate_network(
         plan,
-        node_count=primary_validator_count + args["l1"]["count"] * l1_node_count,
-        primary_validator_count=primary_validator_count,
+        node_count=primary_node_count + args["l1"]["count"] * l1_node_count,
+        primary_validator_count=0 if is_fuji else primary_node_count,
     )
 
     # 2. Start the observability stack. It runs before the network, so that it
@@ -46,6 +52,7 @@ def run(plan, args={}):
     )
 
     # 3. Start the Primary Network: the validators of the P-, X-, and C-Chain.
+    #    On Fuji, the local Fuji node, once it has synced the Fuji P-Chain.
     primary = primary_network_launcher.launch(plan, args, network)
 
     # 4. Create each L1 and attach it to the Primary Network.
@@ -57,7 +64,7 @@ def run(plan, args={}):
             network,
             primary,
             l1_index,
-            first_node_index=primary_validator_count + l1_index * l1_node_count,
+            first_node_index=primary_node_count + l1_index * l1_node_count,
         )
         l1_manifests.append(l1.manifest)
 
@@ -70,14 +77,19 @@ def run(plan, args={}):
     # 6. Publish the result: the manifest, a description of the devnet in the
     #    tools service, and a snapshot of the tools state.
     primary_manifest = {
-        "network_id": constants.NETWORK_ID,
+        "network": args["network"],
+        "network_id": constants.FUJI_NETWORK_ID if is_fuji else constants.NETWORK_ID,
         "rpc_url": primary.rpc_url,
         "p_chain_rpc_url": primary.p_chain_rpc_url,
         "x_chain_rpc_url": primary.x_chain_rpc_url,
         "c_chain_rpc_url": primary.c_chain_rpc_url,
         "c_chain_ws_url": primary.c_chain_ws_url,
-        "c_chain_id": constants.C_CHAIN_ID,
+        "c_chain_id": constants.FUJI_C_CHAIN_ID if is_fuji else constants.C_CHAIN_ID,
     }
+    if is_fuji:
+        # Public explorers of Fuji. The P-Chain explorer shows each L1 under
+        # its subnet ID; the C-Chain explorer shows the bridge contracts.
+        primary_manifest["explorers"] = constants.FUJI_EXPLORERS
     manifest = {
         "primary_network": primary_manifest,
         "l1s": l1_manifests,
@@ -95,7 +107,8 @@ def run(plan, args={}):
         # One explorer per EVM chain. Its address on this machine is the
         # published port of its service: helpers/endpoints.sh prints it.
         "explorers": explorers,
-        "args": args,
+        # The arguments, without the funded Fuji key.
+        "args": input_parser.redacted(args),
     }
     plan.render_templates(
         name="deployment-manifest",

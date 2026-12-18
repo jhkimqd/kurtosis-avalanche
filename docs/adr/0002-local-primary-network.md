@@ -1,6 +1,6 @@
 # 0002. Run a local Primary Network with a fixed network ID
 
-Status: Accepted
+Status: Accepted. Partly superseded by 0022: `network: fuji` attaches the L1s to Fuji, and the signing guard follows the network of the deployment.
 
 ## Context
 

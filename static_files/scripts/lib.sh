@@ -19,7 +19,14 @@
 # Safety rules, kept from the earlier Go tool:
 #
 #   - A script that signs runs only where TOOLS_INSTANCE is set (the tools
-#     service) and only against a node of network 88888 (local_only).
+#     service) and only against a node of the deployment's network
+#     (network_only): network 88888, or Fuji (5) when the package started the
+#     tools service for `network: fuji`. Never Mainnet.
+#   - On Fuji, the public development keys (EWOQ and dev_key) never sign for
+#     the Fuji C-Chain (refuse_public_key); only the L1s of the deployment
+#     accept them. The funded Fuji key is read from a file. It never appears
+#     in a journal, in the output, or on a command line that Kurtosis runs;
+#     inside the tools container, cast receives it as an argument.
 #   - One lock lets one signing script run at a time: all of them sign with
 #     the EWOQ account and would otherwise reuse a nonce.
 #   - Every journal records its deployment, so the state of one enclave is
@@ -32,8 +39,21 @@ shopt -s inherit_errexit
 # ── Constants ───────────────────────────────────────────────────────────────
 
 
-# Network ID of the local Primary Network. The scripts never sign for any other.
-NETWORK_ID=88888
+# Network ID of the local Primary Network.
+LOCAL_NETWORK_ID=88888
+# Network ID and C-Chain EVM chain ID of Fuji, the public test network.
+FUJI_NETWORK_ID=5
+FUJI_C_CHAIN_ID=43113
+# The network of this deployment. The tools service sets AVALANCHE_NETWORK_ID
+# only for `network: fuji`. The scripts never sign for any other network.
+NETWORK_ID=${AVALANCHE_NETWORK_ID:-$LOCAL_NETWORK_ID}
+case $NETWORK_ID in
+"$LOCAL_NETWORK_ID" | "$FUJI_NETWORK_ID") ;;
+*) echo "error: unsupported network ID $NETWORK_ID" >&2; exit 1 ;;
+esac
+# File that holds the funded Fuji key (`fuji.private_key`). It exists only in
+# the tools service of a Fuji deployment.
+FUJI_KEY_FILE=${FUJI_KEY_FILE:-/secrets/fuji/key}
 # The public EWOQ development key. It funds and owns everything on the devnet.
 EWOQ_KEY=0x56289e99c94b6912bfc12adc093c9b51124f0dc54ac7a766b2bc5ccf558d8027
 EWOQ_ADDRESS=0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC
@@ -262,22 +282,86 @@ rpc_quiet() { (rpc "$@") 2>/dev/null; }
 # http://host:9650/ext/bc/<chain>/rpc becomes http://host:9650.
 base_uri() { echo "${1%%/ext/*}"; }
 
-# local_only URI fails unless the node at URI belongs to network 88888.
-local_only() {
+# network_only URI fails unless the node at URI belongs to the network of
+# this deployment: 88888, or Fuji in a Fuji deployment.
+network_only() {
     local got
     got=$(rpc "$(base_uri "$1")/ext/info" info.getNetworkID | jq -r .networkID)
     [[ $got == "$NETWORK_ID" ]] || die "the setup scripts require network $NETWORK_ID; $1 reports $got"
 }
 
+# on_fuji succeeds in a Fuji deployment.
+on_fuji() { [[ $NETWORK_ID == "$FUJI_NETWORK_ID" ]]; }
+
+# funded_key prints the funded Fuji key. Call it only inside $(...) that
+# passes the key on, never where its output reaches a log.
+funded_key() {
+    on_fuji || die "the funded key exists only in a Fuji deployment"
+    [[ -s $FUJI_KEY_FILE ]] || die "missing $FUJI_KEY_FILE: set fuji.private_key"
+    local key
+    key=$(tr -d '[:space:]' <"$FUJI_KEY_FILE")
+    [[ $key =~ ^0x[0-9a-fA-F]{64}$ ]] || die "fuji.private_key must be 0x and 64 hex digits"
+    [[ ! $key =~ ^0x0{64}$ ]] || die "fuji.private_key is the placeholder: set it to a funded Fuji key"
+    echo "$key"
+}
+
+# public_key KEY succeeds for a development key whose private key is public:
+# EWOQ, or a dev_key (a small number).
+public_key() {
+    local key
+    key=$(strip0x "$1")
+    [[ $key == "$(strip0x "$EWOQ_KEY")" || $key =~ ^0{56} ]]
+}
+
+# refuse_public_key URL KEY stops before a public development key signs for
+# the Fuji C-Chain. Anyone could take what such a key holds there.
+refuse_public_key() {
+    if on_fuji && public_key "$2" && [[ $(cast chain-id -r "$1") == "$FUJI_C_CHAIN_ID" ]]; then
+        die "refusing to sign for the Fuji C-Chain with a public development key"
+    fi
+}
+
+# c_chain_rpc URI prints the EVM RPC URL of the C-Chain: the local C-Chain of
+# the node at URI, or the Fuji C-Chain endpoint (C_CHAIN_RPC_URL, set by the
+# package in a Fuji deployment).
+c_chain_rpc() {
+    if on_fuji; then
+        echo "${C_CHAIN_RPC_URL:?the tools service of a Fuji deployment sets C_CHAIN_RPC_URL}"
+    else
+        echo "$(base_uri "$1")/ext/bc/C/rpc"
+    fi
+}
+
+# c_chain_ws URI prints the WebSocket URL of the C-Chain, as c_chain_rpc.
+c_chain_ws() {
+    if on_fuji; then
+        echo "${C_CHAIN_WS_URL:?the tools service of a Fuji deployment sets C_CHAIN_WS_URL}"
+    else
+        local base
+        base=$(base_uri "$1")
+        echo "${base/#http:\/\//ws://}/ext/bc/C/ws"
+    fi
+}
+
 # deployment_identity URI prints the identity of one deployment: the instance
 # name and the hash of the P-Chain genesis block. Each journal records it.
+#
+# The genesis of a local network embeds its start time, so it differs between
+# deployments. Fuji's genesis never changes, so a Fuji deployment adds the node
+# ID of its own Fuji node (FUJI_NODE_URI), whose key each deployment generates.
 deployment_identity() {
-    local uri block
+    local uri block node
     uri=$(base_uri "$1")
-    local_only "$uri"
+    network_only "$uri"
     block=$(rpc "$uri/ext/bc/P" platform.getBlockByHeight '{"height":"0","encoding":"hex"}' | jq -r .block)
     [[ -n $block && $block != null ]] || die "missing P-Chain genesis block at $uri"
-    echo "$TOOLS_INSTANCE:$(sha256_hex "$block")"
+    if on_fuji; then
+        node=$(rpc "${FUJI_NODE_URI:?the tools service of a Fuji deployment sets FUJI_NODE_URI}/ext/info" info.getNodeID '{}' | jq -r .nodeID)
+        [[ $node == NodeID-* ]] || die "missing node ID at $FUJI_NODE_URI"
+        echo "$TOOLS_INSTANCE:$(sha256_hex "$block"):$node"
+    else
+        echo "$TOOLS_INSTANCE:$(sha256_hex "$block")"
+    fi
 }
 
 # json_array ARGS... prints its arguments as one JSON array of strings. (jq
@@ -309,12 +393,22 @@ fingerprint() { json_array "$@" | sha256sum | cut -c1-64; }
 # step's check, which looks for the result on the P-Chain; without a check, or
 # if the check finds nothing, it stops rather than risk a second transaction.
 
-# platform URI ARGS... runs platform-cli with the EWOQ key against URI.
+# platform URI ARGS... runs platform-cli against URI. It signs with the EWOQ
+# key on a local network, and with the funded key on Fuji. platform-cli reads
+# that key from the environment of its own process only.
 platform() {
-    local uri=$1
+    local uri=$1 key
     shift
-    PLATFORM_CLI_TIMEOUT=${PLATFORM_CLI_TIMEOUT:-5m} platform-cli "$@" \
-        --key-name ewoq --rpc-url "$(base_uri "$uri")" --allow-insecure-http
+    if on_fuji; then
+        # A failure inside $(...) of an assignment prefix would not stop the
+        # script, so the key is read first.
+        key=$(funded_key)
+        AVALANCHE_PRIVATE_KEY=$key PLATFORM_CLI_TIMEOUT=${PLATFORM_CLI_TIMEOUT:-5m} platform-cli "$@" \
+            --network-id "$FUJI_NETWORK_ID" --rpc-url "$(base_uri "$uri")" --allow-insecure-http
+    else
+        PLATFORM_CLI_TIMEOUT=${PLATFORM_CLI_TIMEOUT:-5m} platform-cli "$@" \
+            --key-name ewoq --rpc-url "$(base_uri "$uri")" --allow-insecure-http
+    fi
 }
 
 # pchain_step URI DIR NAME CHECK PATTERN -- ARGS... runs one journaled P-Chain
@@ -367,22 +461,53 @@ chain_rpc_blockchain() {
     echo "${rest%%/*}"
 }
 
+# default_signer URL prints the key that signs for the chain at URL when the
+# caller names none: the funded key for the Fuji C-Chain, EWOQ for any other.
+default_signer() {
+    if on_fuji && [[ $(cast chain-id -r "$1") == "$FUJI_C_CHAIN_ID" ]]; then
+        funded_key
+    else
+        echo "$EWOQ_KEY"
+    fi
+}
+
+# derived_key PURPOSE prints a private key derived from the funded Fuji key,
+# for an account that only the holder of that key can recreate: the same
+# funded key and PURPOSE give the same key in every deployment.
+derived_key() {
+    local key
+    # Read the key first: a failure inside $(...) in an argument would not
+    # stop the function, and the derivation would continue without the key.
+    key=$(funded_key)
+    cast keccak "kurtosis-avalanche:$1:$(strip0x "$key")"
+}
+
+# funded_address prints the C-Chain address of the funded Fuji key.
+funded_address() {
+    local key
+    key=$(funded_key)
+    cast wallet address "$key"
+}
+
 # evm_tx URL DIR NAME TO DATA VALUE [ACCESS_LIST] [KEY] sends one EVM
 # transaction exactly once and prints the path of its receipt.
 #
 # TO is an address, or "create" to deploy DATA. ACCESS_LIST carries a signed
-# Warp message for the Warp precompile (see predicate). KEY defaults to EWOQ.
+# Warp message for the Warp precompile (see predicate). KEY defaults to
+# default_signer.
 #
 # The transaction is signed with `cast mktx` and written to the journal
 # DIR/NAME.evm.json before `cast publish` sends it. A repeated call finds the
 # journal and sends the same bytes again, which is harmless.
 evm_tx() {
-    local url=$1 dir=$2 name=$3 to=$4 data=$5 value=$6 access=${7:-} key=${8:-$EWOQ_KEY}
+    local url=$1 dir=$2 name=$3 to=$4 data=$5 value=$6 access=${7:-} key=${8:-}
     local path=$dir/$name.evm.json receipt_path=$dir/$name.receipt.json
     local from chain identity digest raw hash limit gas estimate send_error="" receipt until
     local -a target
+    [[ -n $key ]] || key=$(default_signer "$url")
     from=$(cast wallet address "$key")
-    local_only "$url"
+    network_only "$url"
+    refuse_public_key "$url" "$key"
     chain=$(cast chain-id -r "$url")
     identity=$(deployment_identity "$url")
     digest=$(fingerprint "$identity" "$(chain_rpc_blockchain "$url")" "$chain" "$from" "$to" "$data" "$value" "$access")
@@ -456,7 +581,7 @@ calldata() {
 }
 
 # invoke URL DIR NAME CONTRACT ADDRESS ACCESS_LIST ARGS... calls the method
-# NAME of a contract from the EWOQ account and prints the receipt path. The
+# NAME of a contract from the default_signer and prints the receipt path. The
 # method name is also the journal name.
 invoke() {
     local url=$1 dir=$2 name=$3 contract=$4 address=$5 access=$6 data
@@ -493,10 +618,10 @@ link_bytecode() {
 }
 
 # deploy URL DIR CONTRACT LIBRARY [KEY] [ARGS...] deploys a contract and prints
-# its address. LIBRARY is the address to link, or "" for none. The journal is
-# DIR/deploy-CONTRACT.
+# its address. LIBRARY is the address to link, or "" for none. KEY "" is the
+# default_signer. The journal is DIR/deploy-CONTRACT.
 deploy() {
-    local url=$1 dir=$2 contract=$3 library=$4 key=${5:-$EWOQ_KEY} code types args="" receipt
+    local url=$1 dir=$2 contract=$3 library=$4 key=${5:-} code types args="" receipt
     shift 5 || shift $#
     code=$(link_bytecode "$contract" "$library")
     types=$(jq -r '

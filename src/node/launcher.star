@@ -6,6 +6,8 @@ A node's role decides its image and what it syncs:
   validator  L1 validator. Runs the L1 chain and follows the P-Chain.
   bootstrap  Temporary L1 validator, removed after PoS setup.
   rpc        L1 node that serves the RPC API and does not validate.
+  fuji       With `network: fuji`: local node of Fuji. It follows the Fuji
+             P-Chain, and every L1 node syncs from it.
 """
 
 constants = import_module("../config/constants.star")
@@ -28,7 +30,8 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
         role: one of `constants.NODE_ROLE`.
         index: which generated identity (`/network/nodes/<index>`) the node uses.
         bootstrap_peer: struct(node_id, ip_address) of the node to sync from,
-            or None for the first node of the network.
+            or None for the first node of the network. The Fuji node syncs
+            from the bootstrap nodes of Fuji that AvalancheGo knows.
         l1: struct(subnet_id, blockchain_id, config_artifact) of the L1 the
             node tracks, or None for a Primary Network validator.
     Returns:
@@ -38,19 +41,29 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
         them. Kurtosis publishes the API port on a random port of this machine;
         `kurtosis port print <enclave> <name> rpc` prints it.
     """
-    is_primary = role == constants.NODE_ROLE.primary
+    is_fuji = role == constants.NODE_ROLE.fuji
+    # The Fuji node takes the place of the Primary Network validators: the
+    # same image and the same `primary_network` section.
+    is_primary = role == constants.NODE_ROLE.primary or is_fuji
     is_bootstrap = role == constants.NODE_ROLE.bootstrap
     section = args["primary_network"] if is_primary else args["l1"]
     keys_path = "{}/nodes/{}".format(NETWORK_PATH, index)
 
     # User flags first; the flags below wire the node into this devnet and win.
     flags = dict(section["node_config"])
+    if args["network"] == constants.NETWORK.fuji:
+        # AvalancheGo knows the genesis and the upgrades of Fuji.
+        flags["network-id"] = "fuji"
+    else:
+        flags.update(
+            {
+                "network-id": str(constants.NETWORK_ID),
+                "genesis-file": NETWORK_PATH + "/genesis.json",
+                "upgrade-file": NETWORK_PATH + "/upgrade.json",
+            }
+        )
     flags.update(
         {
-            # Network identity.
-            "network-id": str(constants.NETWORK_ID),
-            "genesis-file": NETWORK_PATH + "/genesis.json",
-            "upgrade-file": NETWORK_PATH + "/upgrade.json",
             # Node identity: the TLS key pair defines the node ID, the BLS key
             # signs Warp messages.
             "staking-tls-key-file": keys_path + "/staker.key",
@@ -62,17 +75,23 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
             "http-host": "0.0.0.0",
             "http-port": constants.NODE_HTTP_PORT_NUMBER,
             "staking-port": constants.NODE_STAKING_PORT_NUMBER,
-            # Peers. AvalancheGo accepts only IP addresses here, not hostnames.
-            "bootstrap-ids": bootstrap_peer.node_id if bootstrap_peer else "",
-            "bootstrap-ips": (
-                "{}:{}".format(
-                    bootstrap_peer.ip_address, constants.NODE_STAKING_PORT_NUMBER
-                )
-                if bootstrap_peer
-                else ""
-            ),
         }
     )
+    # Peers. AvalancheGo accepts only IP addresses here, not hostnames. The
+    # Fuji node keeps the default: the bootstrap nodes of Fuji.
+    if not is_fuji:
+        flags.update(
+            {
+                "bootstrap-ids": bootstrap_peer.node_id if bootstrap_peer else "",
+                "bootstrap-ips": (
+                    "{}:{}".format(
+                        bootstrap_peer.ip_address, constants.NODE_STAKING_PORT_NUMBER
+                    )
+                    if bootstrap_peer
+                    else ""
+                ),
+            }
+        )
 
     files = {NETWORK_PATH: network.artifact}
     # A temporary node keeps its data in the container, which is removed with it.
@@ -83,6 +102,10 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
     if args["logs"]:
         files[LOGS_PATH] = Directory(persistent_key=constants.NODE_LOGS_VOLUME_KEY)
     config_files = {"node.json": flags}
+    if is_fuji:
+        # Of Fuji, sync only the P-Chain: the registry of every L1. The C-Chain
+        # of Fuji is reached through its public endpoint.
+        flags["partial-sync-primary-network"] = True
     if is_primary:
         flags["chain-config-dir"] = CONFIG_PATH + "/chains"
         config_files.update(
@@ -125,22 +148,19 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
                 ),
             },
             files=files,
+            env_vars=(
+                {"GOMEMLIMIT": constants.FUJI_NODE_GO_MEMORY_LIMIT}
+                if args["network"] == constants.NETWORK.fuji
+                else {}
+            ),
             entrypoint=["/avalanchego/build/avalanchego"],
             cmd=[
                 "--config-file={}/node.json".format(CONFIG_PATH),
                 # Kurtosis replaces the placeholder with the container's IP address.
                 "--public-ip=KURTOSIS_IP_ADDR_PLACEHOLDER",
             ],
-            max_cpu=(
-                constants.BOOTSTRAP_NODE_MAX_CPU
-                if is_bootstrap
-                else constants.NODE_MAX_CPU
-            ),
-            max_memory=(
-                constants.BOOTSTRAP_NODE_MAX_MEMORY
-                if is_bootstrap
-                else constants.NODE_MAX_MEMORY
-            ),
+            max_cpu=_max_cpu(args, is_bootstrap),
+            max_memory=_max_memory(args, is_bootstrap),
         ),
     )
 
@@ -160,6 +180,22 @@ def log_dir(name):
     `P.log`, `X.log`, `C.log`, or `<blockchain ID>.log`.
     """
     return "{}/{}".format(LOGS_PATH, name)
+
+
+def _max_cpu(args, is_bootstrap):
+    if args["network"] == constants.NETWORK.fuji:
+        return constants.FUJI_NODE_MAX_CPU
+    if is_bootstrap:
+        return constants.BOOTSTRAP_NODE_MAX_CPU
+    return constants.NODE_MAX_CPU
+
+
+def _max_memory(args, is_bootstrap):
+    if args["network"] == constants.NETWORK.fuji:
+        return constants.FUJI_NODE_MAX_MEMORY
+    if is_bootstrap:
+        return constants.BOOTSTRAP_NODE_MAX_MEMORY
+    return constants.NODE_MAX_MEMORY
 
 
 def _json_file(content):

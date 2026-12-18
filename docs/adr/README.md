@@ -5,7 +5,7 @@ An ADR records one decision that shapes this package: the situation, the choice,
 | ADR | Decision |
 | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions as ADRs |
-| [0002](0002-local-primary-network.md) | Run a local Primary Network with a fixed network ID |
+| [0002](0002-local-primary-network.md) | Run a local Primary Network with a fixed network ID (partly superseded by 0022) |
 | [0003](0003-package-layout.md) | Lay out the package like kurtosis-pos and kurtosis-cdk |
 | [0004](0004-journaled-go-tools.md) | Sign transactions in a Go tool that journals every step (superseded by 0018) |
 | [0005](0005-l1-lifecycle.md) | Follow the ACP-77 lifecycle; start a PoS L1 with bootstrap validators |
@@ -25,6 +25,7 @@ An ADR records one decision that shapes this package: the situation, the choice,
 | [0019](0019-random-host-ports.md) | Publish every port on a random host port, and print the addresses with a script |
 | [0020](0020-mainnet-network-parameters.md) | Copy the Mainnet network parameters, and start each L1 from the upstream fee config |
 | [0021](0021-fail-on-upstream-releases.md) | Fail the version watch while a pin is behind a stable release |
+| [0022](0022-attach-l1s-to-fuji.md) | Attach the L1s to Fuji on request, with a funded key that never leaves a file |
 
 ## Add an ADR
 

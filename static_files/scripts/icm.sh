@@ -6,7 +6,8 @@
 #
 # MANIFEST is the deployment manifest JSON (main.star). The temporary relayer
 # connects the L1s directly; the bridge relayers connect each L1 to the
-# C-Chain instead.
+# C-Chain instead. On Fuji, the relayer connects directly to the validators
+# that the manifest lists for each L1 (`validator_peers`).
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # Development key 11 is the account of the temporary relayer.
@@ -57,7 +58,7 @@ config() {
         url=$(jq -r ".l1s[$i].rpc_urls[0]" <<<"$MANIFEST")
         evm_tx "$url" "$dir/$i" fund-relayer "$relayer" 0x "$(tokens 1)" >/dev/null
     done
-    jq --arg uri "$uri" --arg relayer "$relayer" --arg key "$(strip0x "$RELAYER_KEY")" '
+    jq --arg uri "$uri" --arg relayer "$relayer" --arg key "$(strip0x "$RELAYER_KEY")" --argjson manifest "$MANIFEST" '
         def ws: sub("^http://"; "ws://") | sub("/rpc$"; "/ws");
         {
           "log-level": "info", "api-port": 9091, "metrics-port": 9092, "allow-private-ips": true,
@@ -70,7 +71,10 @@ config() {
           "destination-blockchains": [.l1s[] | {
             "subnet-id": .subnet_id, "blockchain-id": .blockchain_id,
             "rpc-endpoint": {"base-url": .rpc_urls[0]}, "account-private-key": $key}]
-        }' <<<"$MANIFEST" | atomic_write "$dir/relayer/config.json"
+        }
+        | [$manifest.l1s[].validator_peers // [] | .[]] as $peers
+        | if ($peers | length) > 0 then .["manually-tracked-peers"] = $peers else . end' <<<"$MANIFEST" |
+        atomic_write "$dir/relayer/config.json"
 }
 
 # canonical URL RECEIPT fails unless RECEIPT succeeded in the block that the

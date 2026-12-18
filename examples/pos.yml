@@ -29,6 +29,24 @@
 # `images` is a comment at the end. docs/config/ describes the AvalancheGo
 # options that the `*_config` and `genesis` mappings accept.
 
+# ── Network ──────────────────────────────────────────────────────────────────
+# The Primary Network that the L1s attach to: "local" starts one in the
+# enclave; "fuji" attaches the L1s to Fuji, the public test network, and needs
+# a funded Fuji key (examples/fuji.yml, docs/fuji.md).
+network: local
+
+# Settings of `network: fuji`. A local network ignores them.
+fuji:
+  # Private key of a funded Fuji account: 0x and 64 hex digits. The
+  # placeholder is not a usable key. Never commit a funded key.
+  private_key: "0x0000000000000000000000000000000000000000000000000000000000000000"
+  # P-Chain balance of each L1 validator on Fuji, in AVAX (0.01 to 10).
+  validator_balance: 0.1
+  # Public endpoints of the Fuji C-Chain: the bridge and its relayer use them.
+  # The RPC URL must belong to an AvalancheGo API (/ext/info beside it).
+  c_chain_rpc_url: https://api.avax-test.network/ext/bc/C/rpc
+  c_chain_ws_url: wss://api.avax-test.network/ext/bc/C/ws
+
 # ── Primary Network ──────────────────────────────────────────────────────────
 # The local stand-in for Avalanche Mainnet. Its validators run three chains:
 #   P-Chain  staking, validator sets, and the registry of every L1

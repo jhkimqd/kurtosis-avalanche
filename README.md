@@ -4,6 +4,8 @@ A [Kurtosis](https://docs.kurtosis.com/) package for local Avalanche devnets. It
 
 The package registers each L1 and its validators, supports Proof of Authority and Proof of Stake, and can add a token bridge, an observability stack (metrics, logs, and Grafana dashboards), and a Blockscout block explorer for the C-Chain and each L1.
 
+With `network: fuji`, the L1s run in the enclave but register on **Fuji**, the public Avalanche test network, and bridge to the Fuji C-Chain. That needs a funded Fuji key: see [Attach to Fuji](docs/fuji.md).
+
 > For local development and testing only. Funded accounts use public private keys. Never use these keys for real funds.
 
 ## Network architecture
@@ -93,6 +95,7 @@ Choose an example or supply your own arguments file:
 | --- | --- |
 | [examples/poa.yml](examples/poa.yml) | A minimal Proof of Authority network. |
 | [examples/pos.yml](examples/pos.yml) | Proof of Stake with a token bridge and the observability stack. Shows every argument with its default. |
+| [examples/fuji.yml](examples/fuji.yml) | A Proof of Authority L1 attached to Fuji, with a token bridge to the Fuji C-Chain. Needs a funded Fuji key ([guide](docs/fuji.md)). |
 
 Use a fresh enclave name for each deployment. To remove the network:
 
@@ -106,6 +109,10 @@ Pass your YAML file with `--args-file`. Without one, the package uses the defaul
 
 | Argument | Meaning |
 | --- | --- |
+| `network` | `local` (default) starts a Primary Network in the enclave; `fuji` attaches the L1s to Fuji ([guide](docs/fuji.md)). |
+| `fuji.private_key` | With `network: fuji`: the funded Fuji key that pays every Fuji transaction. Never commit it. |
+| `fuji.validator_balance` | With `network: fuji`: P-Chain balance of each L1 validator, in AVAX. |
+| `fuji.c_chain_rpc_url`, `fuji.c_chain_ws_url` | With `network: fuji`: the Fuji C-Chain endpoints that the bridge uses; the RPC URL must belong to an AvalancheGo API. |
 | `primary_network.validator_count` | Number of Primary Network validators. |
 | `l1.count` | Number of L1s. All L1s use the same configuration. |
 | `l1.validator_management` | `poa`, `native-pos` (stake the L1's native token), or `erc20-pos` (stake an ERC-20 token). |

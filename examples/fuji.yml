@@ -1,0 +1,48 @@
+# An L1 attached to Fuji, the public Avalanche test network (docs/fuji.md).
+#
+#   cp examples/fuji.yml fuji.local.yml   # git and Kurtosis ignore *.local.yml
+#   # set fuji.private_key in fuji.local.yml to a funded Fuji key
+#   kurtosis run --enclave fuji . --args-file fuji.local.yml
+#
+# The L1 runs in the enclave, and its validators register on the Fuji P-Chain.
+# Its token bridge connects it to the Fuji C-Chain. It starts 3 nodes and takes
+# about 20 minutes: each node first syncs the Fuji P-Chain.
+#
+#   fuji                  Local node of Fuji: follows the Fuji P-Chain
+#   l1-0-validator-0      L1 validator, registered on the Fuji P-Chain
+#   l1-0-rpc-0            L1 RPC node
+#   l1-0-aggregator       Signature aggregator
+#   l1-0-relayer          ICM relayer between the L1 and the Fuji C-Chain
+#   l1-0-explorer         Block explorer of the L1
+#   tools                 Signs the setup transactions
+#
+# Before you remove the enclave, give back the P-Chain balance of the
+# validators to the funded key:
+#
+#   kurtosis service exec fuji tools 'bash /fixtures/scripts/fuji.sh reclaim http://fuji:9650'
+
+# Attach the L1s to Fuji instead of a local Primary Network.
+network: fuji
+
+fuji:
+  # Private key of a Fuji account: 0x and 64 hex digits. It needs about 0.11
+  # AVAX on the Fuji P-Chain and, with the bridge, 0.07 AVAX on the Fuji
+  # C-Chain. The placeholder below is not a usable key: the deployment stops
+  # before its first transaction until you replace it. Never commit a funded key.
+  private_key: "0x0000000000000000000000000000000000000000000000000000000000000000"
+  # P-Chain balance of each L1 validator, in AVAX (0.01 to 10). The P-Chain
+  # takes at least 512 nAVAX per second from it: 0.1 AVAX lasts about 2.2 days.
+  validator_balance: 0.1
+
+# The L1. On Fuji it must use Proof of Authority: the owner of the
+# ValidatorManager (the public EWOQ account, on the L1 only) adds and removes
+# validators.
+l1:
+  validator_management: poa
+  validator_count: 1
+  rpc_count: 1
+
+# No metrics, logs, or Grafana: each node already holds the Fuji P-Chain.
+metrics: false
+logs: false
+dashboards: false

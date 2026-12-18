@@ -71,6 +71,9 @@ PUBLIC_CHAIN_IDS = {
 
 # Inclusive bounds of the integer arguments.
 PRIMARY_NETWORK_RANGES = {"validator_count": (2, 100)}
+# Inclusive bounds of `fuji.validator_balance`, in AVAX.
+FUJI_VALIDATOR_BALANCE_RANGE = (0.01, 10)
+
 L1_RANGES = {
     "count": (1, 100),
     "validator_count": (1, 100),
@@ -178,6 +181,53 @@ def check(args):
 
     _check_genesis(l1["genesis"], args["bridge"])
     _check_explorer(args)
+    _check_network(args)
+
+
+def _check_network(args):
+    """Validates `network` and, for Fuji, the `fuji` arguments."""
+    networks = [constants.NETWORK.local, constants.NETWORK.fuji]
+    if args["network"] not in networks:
+        fail("network must be one of {}".format(networks))
+    fuji = args["fuji"]
+    key = fuji["private_key"]
+    if (
+        type(key) != "string"
+        or len(key) != 66
+        or not key.startswith("0x")
+        or key[2:].lower().strip("0123456789abcdef") != ""
+    ):
+        # The message must not repeat the value: it may be a real key.
+        fail("fuji.private_key must be a quoted string of 0x and 64 hex digits")
+    balance = fuji["validator_balance"]
+    low, high = FUJI_VALIDATOR_BALANCE_RANGE
+    if type(balance) not in ["int", "float"] or balance < low or balance > high:
+        fail(
+            "fuji.validator_balance must be a number of AVAX in [{}, {}]".format(
+                low, high
+            )
+        )
+    for key, schemes in [
+        ("c_chain_rpc_url", ["https://", "http://"]),
+        ("c_chain_ws_url", ["wss://", "ws://"]),
+    ]:
+        url = fuji[key]
+        if type(url) != "string" or not [s for s in schemes if url.startswith(s)]:
+            fail(
+                "fuji.{} must be a URL that starts with {}".format(
+                    key, " or ".join(schemes)
+                )
+            )
+    if args["network"] != constants.NETWORK.fuji:
+        return
+    # A PoS L1 replaces its first validators with staked ones. On Fuji each of
+    # them needs a node that syncs the Fuji P-Chain and a P-Chain balance.
+    if args["l1"]["validator_management"] != constants.VALIDATOR_MANAGEMENT.poa:
+        fail(
+            'l1.validator_management must be "{}" with network: fuji'.format(
+                constants.VALIDATOR_MANAGEMENT.poa
+            )
+        )
 
 
 def _check_explorer(args):
