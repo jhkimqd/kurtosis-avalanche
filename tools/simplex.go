@@ -38,6 +38,7 @@ import (
 	"github.com/ava-labs/avalanchego/utils/constants"
 	avaunits "github.com/ava-labs/avalanchego/utils/units"
 	"github.com/ava-labs/avalanchego/vms/example/xsvm/api"
+	xsblock "github.com/ava-labs/avalanchego/vms/example/xsvm/block"
 	xsvmgenesis "github.com/ava-labs/avalanchego/vms/example/xsvm/genesis"
 	xsvmtx "github.com/ava-labs/avalanchego/vms/example/xsvm/tx"
 	"github.com/ava-labs/avalanchego/vms/platformvm/signer"
@@ -304,6 +305,17 @@ func xsvmSmoke(ctx context.Context, chainID string, count int, urls []string) er
 	return xsvmAgree(ctx, clients, urls)
 }
 
+// xsvmBlock reads one block by ID with xsvm.block. api.Client.Block cannot be
+// used: it sends xsvm.lastAccepted (vms/example/xsvm/api/client.go, at least
+// through AvalancheGo master of 2026-12), so it returns the tip for any ID.
+func xsvmBlock(ctx context.Context, c *api.Client, id ids.ID) (*xsblock.Stateless, error) {
+	reply := new(api.BlockReply)
+	if err := c.Req.SendRequest(ctx, "xsvm.block", &api.BlockArgs{BlockID: id}, reply); err != nil {
+		return nil, err
+	}
+	return xsblock.Parse(reply.BlockBytes)
+}
+
 // xsvmNodeBase returns the node's base URL of a chain endpoint URL
 // (http://node:9650/ext/bc/<chain> -> http://node:9650); a base URL is
 // returned unchanged.
@@ -367,7 +379,7 @@ func xsvmAgree(ctx context.Context, clients []*api.Client, urls []string) error 
 		byHeight[i] = map[uint64]ids.ID{}
 		id, h := tips[i].id, tips[i].height
 		for h >= 1 {
-			b, e := c.Block(ctx, id)
+			b, e := xsvmBlock(ctx, c, id)
 			if e != nil {
 				return fmt.Errorf("%s: block %s: %w", urls[i], id, e)
 			}
