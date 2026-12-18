@@ -17,6 +17,9 @@
 #      and reports its indexing finished; its web app and its live updates
 #      answer on the address that helpers/endpoints.sh prints.
 #
+# On Fuji (`network: fuji`), step 1 checks the local Fuji node instead, and
+# step 4 skips the C-Chain: the public EWOQ key never signs on Fuji.
+#
 # It needs Docker, the Kurtosis CLI, curl, and jq. It signs with the public
 # EWOQ development key and sends a few transactions. Foundry's `cast` runs in a
 # container inside the enclave network, so nothing else is installed.
@@ -115,7 +118,34 @@ check_evm() {
     if ((after > before)); then pass "new blocks: height $before -> $after"; else fail "no new block: height $before -> $after"; fi
 }
 
+# The node that serves the P-Chain API: primary-0, or the Fuji node.
+p_node=$(jq -r .primary_network.rpc_url "$manifest")
+p_node=${p_node#*://}
+p_node=${p_node%%[:/]*}
+fuji=$(jq -r '.primary_network.network == "fuji"' "$manifest")
+
 # ── 1. Primary Network ───────────────────────────────────────────────────────
+if [[ $fuji == true ]]; then
+    echo "Fuji, through the local node $p_node"
+    check "network ID" "$(api "$p_node" /ext/info info.getNetworkID '{}' | jq -r .networkID)" 5
+    check "$p_node has synced the Fuji P-Chain" \
+        "$(api "$p_node" /ext/info info.isBootstrapped '{"chain":"P"}' | jq -r .isBootstrapped)" true
+    host_p=$(jq -r .primary_network.p_chain_rpc_url "$endpoints")
+    height=$(curl -s -m 10 -X POST -H 'content-type: application/json' \
+        --data '{"jsonrpc":"2.0","id":1,"method":"platform.getHeight","params":{}}' "$host_p" |
+        jq -r '.result.height // empty' 2>/dev/null || true)
+    if [[ $height =~ ^[0-9]+$ ]]; then pass "Fuji P-Chain height at $host_p: $height"; else fail "no P-Chain height at $host_p"; fi
+    if kurtosis files download "$enclave" network-description "$work/description" >/dev/null 2>&1; then
+        check "networks in /opt/networks" "$(find "$work/description" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort | xargs)" \
+            "$(jq -r '["primary-network", .l1s[].name] | sort | join(" ")' "$manifest")"
+        check "the description holds no private key of the Fuji side" \
+            "$(jq '[.[] | select(.private_key)] | length' "$work/description/primary-network/accounts.json" 2>&1)" 0
+    else
+        fail "the enclave has no network-description artifact"
+    fi
+    echo "C-Chain (Fuji, public endpoint; the check sends no transaction)"
+    check_host_rpc "$(jq -r .primary_network.c_chain_rpc_url "$endpoints")" "$(jq -r .primary_network.c_chain_id "$manifest")"
+else
 echo "Primary Network"
 check "network ID" "$(api primary-0 /ext/info info.getNetworkID '{}' | jq -r .networkID)" \
     "$(jq -r .primary_network.network_id "$manifest")"
@@ -154,6 +184,7 @@ height=$(curl -s -m 10 -X POST -H 'content-type: application/json' \
     --data '{"jsonrpc":"2.0","id":1,"method":"platform.getHeight","params":{}}' "$host_p" |
     jq -r '.result.height // empty' 2>/dev/null || true)
 if [[ $height =~ ^[0-9]+$ ]]; then pass "P-Chain height at $host_p: $height"; else fail "no P-Chain height at $host_p"; fi
+fi
 
 # ── 2 to 5. Each L1 ──────────────────────────────────────────────────────────
 validator_count=$(jq -r .args.l1.validator_count "$manifest")
@@ -167,10 +198,10 @@ for ((i = 0; i < $(jq '.l1s | length' "$manifest"); i++)); do
     echo "$name ($mode), blockchain $(l1 blockchain_id)"
 
     # 2. The P-Chain holds the registry of every L1 and its validator set.
-    subnet=$(api primary-0 /ext/bc/P platform.getSubnet "{\"subnetID\":\"$(l1 subnet_id)\"}")
+    subnet=$(api "$p_node" /ext/bc/P platform.getSubnet "{\"subnetID\":\"$(l1 subnet_id)\"}")
     check "P-Chain: the subnet is converted to an L1 (isPermissioned)" "$(jq -r .isPermissioned <<<"$subnet")" false
     check "P-Chain: address of the ValidatorManager" "$(lower "$(jq -r .managerAddress <<<"$subnet")")" "$(lower "$manager")"
-    validators=$(api primary-0 /ext/bc/P platform.getCurrentValidators "{\"subnetID\":\"$(l1 subnet_id)\"}")
+    validators=$(api "$p_node" /ext/bc/P platform.getCurrentValidators "{\"subnetID\":\"$(l1 subnet_id)\"}")
     check "P-Chain: registered validators of the L1" "$(jq '.validators | length' <<<"$validators")" "$validator_count"
     check "P-Chain: validators with weight and a fee balance" \
         "$(jq '[.validators[] | select((.weight | tonumber) > 0 and (.balance | tonumber) > 0)] | length' <<<"$validators")" "$validator_count"
