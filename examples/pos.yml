@@ -42,9 +42,8 @@ fuji:
   private_key: "0x0000000000000000000000000000000000000000000000000000000000000000"
   # P-Chain balance of each L1 validator on Fuji, in AVAX (0.01 to 10).
   validator_balance: 0.1
-  # Endpoints of the Fuji C-Chain (RPC: https:// or http://; WebSocket:
-  # wss:// or ws://). Required with `network: fuji`; the package never falls
-  # back to a public endpoint (docs/fuji.md).
+  # Fuji C-Chain endpoints. Required with `network: fuji` (no public
+  # fallback).
   c_chain_rpc_url: ""
   c_chain_ws_url: ""
 

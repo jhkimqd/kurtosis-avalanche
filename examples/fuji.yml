@@ -1,7 +1,7 @@
 # An L1 attached to Fuji, the public Avalanche test network (docs/fuji.md).
 #
 #   cp examples/fuji.yml fuji.local.yml   # git and Kurtosis ignore *.local.yml
-#   # set fuji.private_key in fuji.local.yml to a funded Fuji key
+#   # set fuji.private_key and the C-Chain endpoints in fuji.local.yml
 #   kurtosis run --enclave fuji . --args-file fuji.local.yml
 #
 # The L1 runs in the enclave, and its validators register on the Fuji P-Chain.
@@ -25,20 +25,14 @@
 network: fuji
 
 fuji:
-  # Private key of a Fuji account: 0x and 64 hex digits. It needs about 0.11
-  # AVAX on the Fuji P-Chain and, with the bridge, 0.07 AVAX on the Fuji
-  # C-Chain. The placeholder below is not a usable key: the deployment stops
-  # before its first transaction until you replace it. Never commit a funded key.
+  # Funded Fuji key: 0x and 64 hex digits. Needs about 0.11 AVAX on the
+  # P-Chain and, with the bridge, 0.07 AVAX on the C-Chain. Never commit it.
   private_key: "0x0000000000000000000000000000000000000000000000000000000000000000"
-  # P-Chain balance of each L1 validator, in AVAX (0.01 to 10). The P-Chain
-  # takes at least 512 nAVAX per second from it: 0.1 AVAX lasts about 2.2 days.
+  # P-Chain balance of each L1 validator, in AVAX (0.01 to 10). 0.1 AVAX
+  # lasts about 2.2 days.
   validator_balance: 0.1
-  # Endpoints of the Fuji C-Chain, required: an RPC URL (https:// or
-  # http://) and a WebSocket URL (wss:// or ws://). The package never falls
-  # back to a public endpoint. Both must report chain ID 43113. With the
-  # bridge, the host of the RPC URL must also serve the AvalancheGo API, which
-  # the relayer calls (docs/fuji.md). The placeholders below stop the
-  # deployment before its first transaction until you replace them.
+  # Fuji C-Chain endpoints, required (no public fallback). With the bridge,
+  # use an AvalancheGo endpoint (/ext/bc/C/rpc, /ext/bc/C/ws).
   c_chain_rpc_url: https://fuji-c-chain.invalid/ext/bc/C/rpc
   c_chain_ws_url: wss://fuji-c-chain.invalid/ext/bc/C/ws
 
