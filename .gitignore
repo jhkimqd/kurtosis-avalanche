@@ -7,3 +7,6 @@ __pycache__/
 
 # Local work plans.
 [Tt][Oo][Dd][Oo]*
+
+# Arguments files with a real key (examples/fuji.yml).
+*.local.yml
