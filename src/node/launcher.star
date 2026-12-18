@@ -104,7 +104,7 @@ def launch(plan, args, network, name, role, index, bootstrap_peer=None, l1=None)
     config_files = {"node.json": flags}
     if is_fuji:
         # Of Fuji, sync only the P-Chain: the registry of every L1. The C-Chain
-        # of Fuji is reached through its public endpoint.
+        # of Fuji is reached through the endpoints in `fuji`.
         flags["partial-sync-primary-network"] = True
     if is_primary:
         flags["chain-config-dir"] = CONFIG_PATH + "/chains"

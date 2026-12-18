@@ -9,7 +9,7 @@ Its validators run the three built-in chains:
 With `network: fuji`, the L1s attach to Fuji, the public test network, instead.
 The package then starts one local node of Fuji in place of the validators. It
 follows the Fuji P-Chain, serves its API to the enclave, and every L1 node
-syncs from it. The C-Chain is the Fuji C-Chain, through its public endpoint.
+syncs from it. The C-Chain is the Fuji C-Chain, through the endpoints in `fuji`.
 """
 
 constants = import_module("../config/constants.star")
@@ -34,7 +34,8 @@ def launch(plan, args, network):
             P-Chain and X-Chain paths below extend it.
         p_chain_rpc_url, x_chain_rpc_url, c_chain_rpc_url: chain API endpoints.
             On Fuji, `x_chain_rpc_url` is None (the node does not sync the
-            X-Chain) and the C-Chain URLs are the public Fuji endpoints.
+            X-Chain) and the C-Chain URLs are `fuji.c_chain_rpc_url` and
+            `fuji.c_chain_ws_url`.
         c_chain_ws_url: WebSocket endpoint of the C-Chain, for subscriptions.
     """
     if args["network"] == constants.NETWORK.fuji:

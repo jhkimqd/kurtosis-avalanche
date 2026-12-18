@@ -387,25 +387,83 @@ class FujiGuardTest(unittest.TestCase):
 
     def test_fuji_deployment_identity_names_the_fuji_node(self):
         # Fuji's genesis is the same for every deployment; the node ID of the
-        # enclave's Fuji node tells two deployments apart.
+        # enclave's Fuji node tells two deployments apart. Both come from that
+        # node, even for the C-Chain endpoint, which may serve only the EVM API.
         stubs = r"""
             rpc() {
+                [[ $1 == http://fuji:9650/* ]] || { echo "unexpected API call to $1" >&2; exit 1; }
                 case $2 in
                 info.getNetworkID) echo '{"networkID":"5"}' ;;
                 platform.getBlockByHeight) echo '{"block":"0x00"}' ;;
                 info.getNodeID) echo "{\"nodeID\":\"$NODE\"}" ;;
                 esac
             }
+            cast() { echo 43113; }
             TOOLS_INSTANCE=devnet
         """
-        first = fuji_bash(stubs + "NODE=NodeID-A deployment_identity https://fuji.example/ext/bc/C/rpc").stdout.strip()
-        second = fuji_bash(stubs + "NODE=NodeID-B deployment_identity https://fuji.example/ext/bc/C/rpc").stdout.strip()
-        self.assertTrue(first.endswith(":NodeID-A"), first)
-        self.assertNotEqual(first, second)
+        c_chain = "https://fuji.example/ext/bc/C/rpc"
+        first = fuji_bash(stubs + "NODE=NodeID-A deployment_identity " + c_chain)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = fuji_bash(stubs + "NODE=NodeID-B deployment_identity " + c_chain).stdout.strip()
+        self.assertTrue(first.stdout.strip().endswith(":NodeID-A"), first.stdout)
+        self.assertNotEqual(first.stdout.strip(), second)
+        self.assertEqual(fuji_bash(stubs + "NODE=NodeID-A deployment_identity http://fuji:9650").stdout.strip(),
+                         first.stdout.strip())
         result = fuji_bash(stubs + "NODE=bogus deployment_identity http://fuji:9650")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(out(stubs.replace("TOOLS_INSTANCE=devnet", "").replace("\"5\"", "\"88888\"")
-                             + "TOOLS_INSTANCE=devnet; deployment_identity http://primary-0:9650").count(":"), 1)
+        local = r"""
+            rpc() {
+                case $2 in
+                info.getNetworkID) echo '{"networkID":"88888"}' ;;
+                platform.getBlockByHeight) echo '{"block":"0x00"}' ;;
+                esac
+            }
+        """
+        self.assertEqual(out(local + "TOOLS_INSTANCE=devnet; deployment_identity http://primary-0:9650").count(":"), 1)
+
+    def test_any_evm_endpoint_of_the_fuji_c_chain_passes_the_guard(self):
+        # A provider endpoint has no AvalancheGo info API: the guard asks for
+        # its chain ID instead, and refuses any chain but the Fuji C-Chain.
+        own = "https://fuji.provider.example/v1/KEY"
+        stubs = 'rpc() { echo "no info API at $1" >&2; exit 1; }; C_CHAIN_RPC_URL=' + own + '; '
+        ok = fuji_bash(stubs + "cast() { echo 43113; }; network_only " + own + " && echo ok")
+        self.assertEqual(ok.stdout.strip(), "ok", ok.stderr)
+        for chain in ("43114", "77777"):
+            with self.subTest(chain=chain):
+                result = fuji_bash(stubs + "cast() { echo " + chain + "; }; network_only " + own)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("must report chain ID 43113", result.stderr)
+        # Any other URL still needs the info API of the deployment's network.
+        result = fuji_bash(stubs + "cast() { echo 43113; }; network_only http://l1-0-rpc-0:9650/ext/bc/X/rpc")
+        self.assertNotEqual(result.returncode, 0)
+        # The journal fingerprint names the C-Chain the same way whatever its URL.
+        self.assertEqual(fuji_bash("C_CHAIN_RPC_URL=" + own + "; chain_rpc_blockchain " + own).stdout.strip(), "C")
+        self.assertEqual(fuji_bash("chain_rpc_blockchain https://fuji.example/ext/bc/C/rpc").stdout.strip(), "C")
+        self.assertEqual(out("chain_rpc_blockchain http://l1:9650/ext/bc/abc/rpc"), "abc")
+
+    def test_preflight_checks_the_users_c_chain_endpoints(self):
+        # Every endpoint is stubbed: no test calls a Fuji endpoint.
+        own = 'C_CHAIN_RPC_URL="https://user@rpc.example/v1/KEY?t=1"; C_CHAIN_WS_URL="wss://ws.example/KEY"; '
+        self.assertEqual(fuji_bash(own + 'endpoint_origin "$C_CHAIN_RPC_URL"', source="fuji.sh").stdout.strip(),
+                         "https://rpc.example")
+        epoch = r"""rpc() { [[ $1 == https://rpc.example/ext/bc/yH8D7ThNJkxmtkuv2jgBa4P1Rn3Qpr4pPr7QYNfcdoS6k6HWp/proposervm && $2 == proposervm.getCurrentEpoch ]] && echo '{}' || exit 1; }; """
+        no_epoch = "rpc() { exit 1; }; "
+        fuji = "cast() { echo 43113; }; "
+        ok = fuji_bash(own + fuji + epoch + "check_endpoints true && echo ok", source="fuji.sh")
+        self.assertEqual(ok.stdout.strip(), "ok", ok.stderr)
+        # Without the bridge, any EVM endpoint of the Fuji C-Chain works.
+        self.assertEqual(fuji_bash(own + fuji + no_epoch + "check_endpoints false && echo ok", source="fuji.sh").stdout.strip(), "ok")
+        for script, message in (
+            (own + fuji + no_epoch + "check_endpoints true", "must be an AvalancheGo endpoint"),
+            (own + "cast() { echo 43114; }; " + epoch + "check_endpoints false", "is not the Fuji C-Chain (chain ID 43113)"),
+            ('C_CHAIN_RPC_URL=https://fuji-c-chain.invalid/ext/bc/C/rpc; C_CHAIN_WS_URL=wss://fuji-c-chain.invalid/ext/bc/C/ws; '
+             + fuji + epoch + "check_endpoints false", "they are still the placeholders"),
+        ):
+            with self.subTest(message=message):
+                result = fuji_bash(script, source="fuji.sh")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertNotIn("KEY", result.stderr)
 
     def test_platform_cli_gets_the_key_from_its_environment(self):
         script = 'platform-cli() { echo "${AVALANCHE_PRIVATE_KEY:-}|$*"; }; platform http://fuji:9650 subnet create'

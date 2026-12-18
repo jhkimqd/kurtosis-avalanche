@@ -22,13 +22,13 @@ flowchart LR
     end
     F <-->|peer| P
     T -->|P-Chain transactions, via fuji| P
-    T -->|contracts, public endpoint| C
+    T -->|contracts, C-Chain endpoint| C
     B <-->|ICM messages| C
 ```
 
 - `fuji` is an AvalancheGo node of Fuji. It syncs only the Fuji P-Chain (`partial-sync-primary-network`), serves its API inside the enclave, and is the bootstrap peer of every L1 node. The L1 nodes learn each other's private address from it.
 - The L1 nodes, the signature aggregator, and the relayer are the same as on a local network. The aggregator and the relayer connect to the L1 validators directly (`manually-tracked-peers`): the public Fuji nodes ignore private addresses.
-- The C-Chain is the Fuji C-Chain, through its public endpoints. The package runs no C-Chain explorer; use the public ones below.
+- The C-Chain is the Fuji C-Chain, through the endpoints that you set ([C-Chain endpoints](#c-chain-endpoints)). The package runs no C-Chain explorer; use the public ones below.
 - Only Proof of Authority (`l1.validator_management: poa`). A PoS L1 would need at least four more nodes that each sync Fuji.
 
 ## Run it
@@ -37,13 +37,29 @@ You need a Fuji key with testnet AVAX: about `0.01 + validator_balance × valida
 
 ```sh
 cp examples/fuji.yml fuji.local.yml          # git and Kurtosis ignore *.local.yml
-$EDITOR fuji.local.yml                       # set fuji.private_key
+$EDITOR fuji.local.yml                       # set fuji.private_key and the C-Chain endpoints
 kurtosis run --enclave fuji . --args-file fuji.local.yml
 bash helpers/endpoints.sh fuji               # RPC URLs, the L1 on the Fuji explorer
 bash helpers/check-devnet.sh fuji            # check the devnet from the outside
 ```
 
 The first step checks the key and its balances, before any node starts. Then `fuji` syncs the Fuji P-Chain, which takes about 8 minutes (310,000 blocks in December 2026), and each L1 node syncs it again from `fuji`. The nightly test of messages between L1s also works: `kurtosis run --enclave fuji-icm . --args-file <file> --main-file nightly.star` with `l1.count: 2`.
+
+## C-Chain endpoints
+
+The bridge, its relayer, and the nightly test reach the Fuji C-Chain through two required arguments. The package never falls back to a public endpoint: a Fuji deployment without them stops before it starts a service.
+
+```yaml
+fuji:
+  c_chain_rpc_url: https://<your endpoint>/ext/bc/C/rpc
+  c_chain_ws_url: wss://<your endpoint>/ext/bc/C/ws
+```
+
+- Both endpoints must report the chain ID of the Fuji C-Chain, `43113`. The first step checks it, and the scripts check the RPC endpoint again before each signature.
+- With the bridge (`bridge: true`), the host of the RPC URL must also serve the AvalancheGo API: the relayer calls `proposervm.getCurrentEpoch` at `<scheme>://<host>/ext/bc/<C-Chain ID>/proposervm`, and drops the path of the URL (`vms/evm/destination_client.go` of icm-relayer v1.8.4). An endpoint that serves only the Ethereum JSON-RPC API deploys the contracts but never delivers a message to the C-Chain, so the first step stops on it. Without the bridge, any EVM endpoint works.
+- The public endpoints of Avalanche (`https://api.avax-test.network/ext/bc/C/rpc`, `wss://api.avax-test.network/ext/bc/C/ws`) meet both rules but limit the rate of requests. The package uses them only if you write them in your arguments file.
+- The run prints the scheme and host of each endpoint at its start, not the path, which can hold an API key. The full URLs are in the manifest (`deployment-manifest`), in the environment of the `tools` service, and in the relayer configuration. Remove the enclave before you share its files.
+- `examples/fuji.yml` holds placeholders under `.invalid`, a domain that never resolves: the first step stops on them.
 
 ## The funded key
 
@@ -98,9 +114,8 @@ The explorer of each L1 runs in the enclave, as on a local network.
 
 ## Limits
 
-- `fuji.c_chain_rpc_url` must point to an AvalancheGo API: the scripts call `/ext/info` and `/ext/bc/P` next to it to check the network before they sign. A plain EVM endpoint fails before the first transaction.
 - The C-Chain amounts assume a gas price below about 2.5 nAVAX (gwei): a contract deployment reserves 8,000,000 gas, and the messenger deployer receives 0.02 AVAX. At a higher price, the deployment fails for lack of funds.
-- Not reproducible: Fuji changes, its public endpoints can lag or limit requests, and the P-Chain sync grows with Fuji.
+- Not reproducible: Fuji changes, an endpoint can lag or limit requests, and the P-Chain sync grows with Fuji.
 - CI does not deploy to Fuji: it would need a funded key as a secret. It plans `examples/fuji.yml` with the placeholder key. A change to the Fuji path needs a live run with a funded key.
 - The observability stack runs, but the Primary Network dashboard shows only the validators of a local network.
 - Each node of the enclave syncs the Fuji P-Chain and holds it: about 2.5 GB of memory (the Go runtime keeps it below `GOMEMLIMIT`, 2.5 GiB) and 1.5 GB of disk per node in December 2026.

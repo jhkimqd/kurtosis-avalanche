@@ -40,14 +40,43 @@ p_balance() {
     nano_of "${BASH_REMATCH[1]}"
 }
 
+# endpoint_origin URL prints the scheme and host of URL.
+endpoint_origin() {
+    local rest=${1#*://}
+    rest=${rest%%/*}
+    rest=${rest%%\?*}
+    echo "${1%%://*}://${rest##*@}"
+}
+
+# check_endpoints BRIDGE checks the Fuji C-Chain endpoints that the user set:
+# no placeholder of examples/fuji.yml, and the chain ID of the Fuji C-Chain on
+# both. With the bridge, the relayer also calls the ProposerVM API of the
+# C-Chain at the host of the RPC URL (icm-relayer vms/evm/destination_client.go),
+# so that host must serve the AvalancheGo API.
+check_endpoints() {
+    local bridge=$1 url origin
+    for url in "$C_CHAIN_RPC_URL" "$C_CHAIN_WS_URL"; do
+        origin=$(endpoint_origin "$url")
+        [[ $origin != *.invalid ]] ||
+            die "set fuji.c_chain_rpc_url and fuji.c_chain_ws_url: they are still the placeholders"
+        [[ $(cast chain-id -r "$url") == "$FUJI_C_CHAIN_ID" ]] ||
+            die "$origin is not the Fuji C-Chain (chain ID $FUJI_C_CHAIN_ID)"
+    done
+    if [[ $bridge == true ]]; then
+        origin=$(endpoint_origin "$C_CHAIN_RPC_URL")
+        (rpc "$origin/ext/bc/$FUJI_C_CHAIN_BLOCKCHAIN_ID/proposervm" proposervm.getCurrentEpoch >/dev/null) 2>/dev/null ||
+            die "with the bridge, fuji.c_chain_rpc_url must be an AvalancheGo endpoint; $origin is not one (or set bridge: false)"
+    fi
+}
+
 preflight() {
     local validators=$1 balance=$2 l1s=$3 bridge=$4 address c_rpc have need c_have c_need
     [[ $validators =~ ^[1-9][0-9]*$ && $l1s =~ ^[1-9][0-9]*$ ]] || die "invalid counts"
     [[ $balance =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "invalid validator balance $balance"
     on_fuji || die "preflight runs only in a Fuji deployment"
     address=$(funded_address)
+    check_endpoints "$bridge"
     c_rpc=$(c_chain_rpc -)
-    [[ $(cast chain-id -r "$c_rpc") == "$FUJI_C_CHAIN_ID" ]] || die "$c_rpc is not the Fuji C-Chain"
     network_only "$c_rpc"
 
     have=$(p_balance)

@@ -112,7 +112,7 @@ Pass your YAML file with `--args-file`. Without one, the package uses the defaul
 | `network` | `local` (default) starts a Primary Network in the enclave; `fuji` attaches the L1s to Fuji ([guide](docs/fuji.md)). |
 | `fuji.private_key` | With `network: fuji`: the funded Fuji key that pays every Fuji transaction. Never commit it. |
 | `fuji.validator_balance` | With `network: fuji`: P-Chain balance of each L1 validator, in AVAX. |
-| `fuji.c_chain_rpc_url`, `fuji.c_chain_ws_url` | With `network: fuji`: the Fuji C-Chain endpoints that the bridge uses; the RPC URL must belong to an AvalancheGo API. |
+| `fuji.c_chain_rpc_url`, `fuji.c_chain_ws_url` | With `network: fuji`: the Fuji C-Chain RPC and WebSocket endpoints, required; the package never falls back to a public endpoint. |
 | `primary_network.validator_count` | Number of Primary Network validators. |
 | `l1.count` | Number of L1s. All L1s use the same configuration. |
 | `l1.validator_management` | `poa`, `native-pos` (stake the L1's native token), or `erc20-pos` (stake an ERC-20 token). |

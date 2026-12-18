@@ -212,7 +212,9 @@ def _check_network(args):
         ("c_chain_ws_url", ["wss://", "ws://"]),
     ]:
         url = fuji[key]
-        if type(url) != "string" or not [s for s in schemes if url.startswith(s)]:
+        if type(url) != "string" or (
+            url != "" and not [s for s in schemes if url.startswith(s)]
+        ):
             fail(
                 "fuji.{} must be a URL that starts with {}".format(
                     key, " or ".join(schemes)
@@ -220,6 +222,14 @@ def _check_network(args):
             )
     if args["network"] != constants.NETWORK.fuji:
         return
+    # The package never falls back to a public endpoint: the user names it.
+    for key, kind in [("c_chain_rpc_url", "RPC"), ("c_chain_ws_url", "WebSocket")]:
+        if fuji[key] == "":
+            fail(
+                "network: fuji needs fuji.{}: set the {} URL of your Fuji C-Chain endpoint".format(
+                    key, kind
+                )
+            )
     # A PoS L1 replaces its first validators with staked ones. On Fuji each of
     # them needs a node that syncs the Fuji P-Chain and a P-Chain balance.
     if args["l1"]["validator_management"] != constants.VALIDATOR_MANAGEMENT.poa:

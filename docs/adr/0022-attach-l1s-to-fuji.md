@@ -1,6 +1,6 @@
 # 0022. Attach the L1s to Fuji on request, with a funded key that never leaves a file
 
-Status: Accepted. Supersedes part of 0002: the network ID and the signing guard.
+Status: Accepted. Supersedes part of 0002: the network ID and the signing guard. Amended by 0023: the C-Chain endpoints.
 
 ## Context
 

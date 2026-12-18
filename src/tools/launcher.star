@@ -55,6 +55,13 @@ def launch(plan, args):
     env_vars = {"TOOLS_INSTANCE": "devnet"}
     is_fuji = args["network"] == constants.NETWORK.fuji
     if is_fuji:
+        fuji = args["fuji"]
+        plan.print(
+            "Fuji C-Chain endpoints: RPC {}, WebSocket {}".format(
+                _endpoint_origin(fuji["c_chain_rpc_url"]),
+                _endpoint_origin(fuji["c_chain_ws_url"]),
+            )
+        )
         # The key reaches the service as a file, not as an argument of a
         # command: Kurtosis prints the commands that it runs. It also leaves
         # the environment of the service clean. Kurtosis shows the content of
@@ -73,8 +80,8 @@ def launch(plan, args):
             {
                 "AVALANCHE_NETWORK_ID": str(constants.FUJI_NETWORK_ID),
                 "FUJI_KEY_FILE": FUJI_KEY_PATH + "/key",
-                "C_CHAIN_RPC_URL": args["fuji"]["c_chain_rpc_url"],
-                "C_CHAIN_WS_URL": args["fuji"]["c_chain_ws_url"],
+                "C_CHAIN_RPC_URL": fuji["c_chain_rpc_url"],
+                "C_CHAIN_WS_URL": fuji["c_chain_ws_url"],
                 "WAIT_SECONDS": FUJI_WAIT_SECONDS,
                 # The node that follows Fuji. Its node ID, generated for this
                 # deployment, is part of the deployment identity (lib.sh).
@@ -202,3 +209,13 @@ def describe(plan, manifest):
     return plan.store_service_files(
         name="network-description", service_name=SERVICE_NAME, src=DESCRIPTION_PATH
     )
+
+
+def _endpoint_origin(url):
+    """Returns the scheme and host of an endpoint URL, for the run output.
+
+    The path or query of a provider URL can hold an API key, so it is left out.
+    """
+    scheme, _, rest = url.partition("://")
+    host = rest.split("/")[0].split("?")[0].split("@")[-1]
+    return "{}://{}/...".format(scheme, host)

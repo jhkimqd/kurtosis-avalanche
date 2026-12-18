@@ -691,9 +691,13 @@ if __name__ == "__main__":
 
 class FujiDeploymentTest(unittest.TestCase):
     KEY = "0x" + "cd" * 32
+    # Endpoints of a test provider; no test calls them.
+    RPC = "https://user:pass@fuji.provider.example/v1/SECRET?token=SECRET"
+    WS = "wss://fuji.provider.example/ws/SECRET"
 
     def run_package(self, **extra):
-        args = {"network": "fuji", "fuji": {"private_key": self.KEY, "validator_balance": 0.05},
+        args = {"network": "fuji", "fuji": {"private_key": self.KEY, "validator_balance": 0.05,
+                                            "c_chain_rpc_url": self.RPC, "c_chain_ws_url": self.WS},
                 "l1": {"validator_management": "poa", "validator_count": 1, "rpc_count": 1},
                 "metrics": False, "logs": False, "dashboards": False}
         args.update(extra)
@@ -761,10 +765,18 @@ class FujiDeploymentTest(unittest.TestCase):
         _, manifest, _ = self.run_package()
         primary = manifest["primary_network"]
         self.assertEqual((primary["network"], primary["network_id"], primary["c_chain_id"]), ("fuji", 5, 43113))
-        self.assertEqual(primary["c_chain_rpc_url"], "https://api.avax-test.network/ext/bc/C/rpc")
+        self.assertEqual((primary["c_chain_rpc_url"], primary["c_chain_ws_url"]), (self.RPC, self.WS))
         self.assertIsNone(primary["x_chain_rpc_url"])
         self.assertEqual(primary["explorers"], constants.FUJI_EXPLORERS)
         self.assertEqual(manifest["l1s"][0]["validator_peers"], [{"id": "<0>", "ip": "ip-of-l1-0-validator-0:9651"}])
+
+    def test_c_chain_endpoints_are_the_users(self):
+        plan, manifest, _ = self.run_package()
+        env = plan.services()["tools"].env_vars
+        self.assertEqual((env["C_CHAIN_RPC_URL"], env["C_CHAIN_WS_URL"]), (self.RPC, self.WS))
+        # The run output names only the scheme and host of each endpoint.
+        self.assertEqual(plan.printed(), ["Fuji C-Chain endpoints: RPC https://fuji.provider.example/..., "
+                                          "WebSocket wss://fuji.provider.example/..."])
 
     def test_a_local_network_is_unchanged(self):
         plan = starlark.FakePlan()
@@ -772,4 +784,5 @@ class FujiDeploymentTest(unittest.TestCase):
         self.assertNotIn("validator_peers", manifest["l1s"][0])
         self.assertNotIn("/secrets/fuji", plan.services()["tools"].files)
         self.assertNotIn("AVALANCHE_NETWORK_ID", plan.services()["tools"].env_vars)
+        self.assertEqual(plan.printed(), [])
         self.assertNotIn("manually-tracked-peers", plan.rendered("l1-0-aggregator-config")["config.json"])

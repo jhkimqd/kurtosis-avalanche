@@ -116,7 +116,7 @@ def launch(plan, args, primary, l1_manifests):
         address of the explorer, and the API is at its path /api/v2.
     """
     chains = []
-    # A Fuji deployment reaches the Fuji C-Chain through its public endpoint.
+    # A Fuji deployment reaches the Fuji C-Chain through the endpoints in `fuji`.
     # Fuji has public explorers for it (`constants.FUJI_EXPLORERS`), and an
     # explorer here would have to index Fuji from its first block.
     if args["network"] != constants.NETWORK.fuji:

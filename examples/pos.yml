@@ -42,10 +42,11 @@ fuji:
   private_key: "0x0000000000000000000000000000000000000000000000000000000000000000"
   # P-Chain balance of each L1 validator on Fuji, in AVAX (0.01 to 10).
   validator_balance: 0.1
-  # Public endpoints of the Fuji C-Chain: the bridge and its relayer use them.
-  # The RPC URL must belong to an AvalancheGo API (/ext/info beside it).
-  c_chain_rpc_url: https://api.avax-test.network/ext/bc/C/rpc
-  c_chain_ws_url: wss://api.avax-test.network/ext/bc/C/ws
+  # Endpoints of the Fuji C-Chain (RPC: https:// or http://; WebSocket:
+  # wss:// or ws://). Required with `network: fuji`; the package never falls
+  # back to a public endpoint (docs/fuji.md).
+  c_chain_rpc_url: ""
+  c_chain_ws_url: ""
 
 # ── Primary Network ──────────────────────────────────────────────────────────
 # The local stand-in for Avalanche Mainnet. Its validators run three chains:

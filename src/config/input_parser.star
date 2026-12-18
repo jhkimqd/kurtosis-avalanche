@@ -59,11 +59,13 @@ DEFAULT_FUJI_ARGS = {
     # AVAX keeps a validator active for about 2.2 days. The key owns what is
     # left; `fuji.sh reclaim` returns it (docs/fuji.md).
     "validator_balance": 0.1,
-    # Public endpoints of the Fuji C-Chain. The bridge, its relayer, and the
-    # nightly test use them; a local Fuji node follows only the P-Chain. The
-    # RPC URL must belong to an AvalancheGo API (/ext/info beside it).
-    "c_chain_rpc_url": "https://api.avax-test.network/ext/bc/C/rpc",
-    "c_chain_ws_url": "wss://api.avax-test.network/ext/bc/C/ws",
+    # The endpoints of the Fuji C-Chain that the deployment uses: an RPC URL
+    # (https:// or http://) and a WebSocket URL (wss:// or ws://). Both are
+    # required with `network: fuji`; the package never falls back to a public
+    # endpoint. The bridge, its relayer, and the nightly test use them; the
+    # local Fuji node follows only the P-Chain.
+    "c_chain_rpc_url": "",
+    "c_chain_ws_url": "",
 }
 
 DEFAULT_ARGS = {

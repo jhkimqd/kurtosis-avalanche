@@ -26,6 +26,7 @@ An ADR records one decision that shapes this package: the situation, the choice,
 | [0020](0020-mainnet-network-parameters.md) | Copy the Mainnet network parameters, and start each L1 from the upstream fee config |
 | [0021](0021-fail-on-upstream-releases.md) | Fail the version watch while a pin is behind a stable release |
 | [0022](0022-attach-l1s-to-fuji.md) | Attach the L1s to Fuji on request, with a funded key that never leaves a file |
+| [0023](0023-required-fuji-c-chain-endpoints.md) | Require the Fuji C-Chain endpoints from the user, and never fall back to a public one |
 
 ## Add an ADR
 
