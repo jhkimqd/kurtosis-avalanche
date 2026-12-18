@@ -106,6 +106,8 @@ def launch(plan, args, primary, l1_manifests):
     Args:
         primary: context of the Primary Network (src/primary_network/launcher.star).
         l1_manifests: the `manifest` of each L1 (src/l1/launcher.star).
+    With `network: fuji`, there is no C-Chain explorer.
+
     Returns:
         A list with one dict per chain: `chain` (`c-chain` or the L1 name),
         `evm_chain_id`, `service` (the proxy to open in a browser), and
@@ -113,17 +115,12 @@ def launch(plan, args, primary, l1_manifests):
         machine: `kurtosis port print <enclave> <service> <port_id>` prints the
         address of the explorer, and the API is at its path /api/v2.
     """
-    chains = [
-        struct(
-            name="c-chain",
-            title="Avalanche C-Chain (devnet)",
-            short_title="C-Chain",
-            evm_chain_id=constants.C_CHAIN_ID,
-            currency="AVAX",
-            rpc_url=primary.c_chain_rpc_url,
-            ws_url=primary.c_chain_ws_url,
-        )
-    ]
+    chains = []
+    # A Fuji deployment reaches the Fuji C-Chain through its public endpoint.
+    # Fuji has public explorers for it (`constants.FUJI_EXPLORERS`), and an
+    # explorer here would have to index Fuji from its first block.
+    if args["network"] != constants.NETWORK.fuji:
+        chains.append(_c_chain(primary))
     for l1 in l1_manifests:
         chains.append(
             struct(
@@ -160,6 +157,19 @@ def launch(plan, args, primary, l1_manifests):
     for chain in chains:
         _wait_until_indexed(plan, chain)
     return explorers
+
+
+def _c_chain(primary):
+    """Returns the explorer settings of the local C-Chain."""
+    return struct(
+        name="c-chain",
+        title="Avalanche C-Chain (devnet)",
+        short_title="C-Chain",
+        evm_chain_id=constants.C_CHAIN_ID,
+        currency="AVAX",
+        rpc_url=primary.c_chain_rpc_url,
+        ws_url=primary.c_chain_ws_url,
+    )
 
 
 def api_name(chain_name):

@@ -37,6 +37,7 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
     evm_chain_id = l1_args["chain_id"] + l1_index
     mode = l1_args["validator_management"]
     is_pos = mode != constants.VALIDATOR_MANAGEMENT.poa
+    is_fuji = args["network"] == constants.NETWORK.fuji
     # The setup scripts keep the journals and results of this L1 in its own
     # directory.
     state_path = "{}/{}".format(tools.STATE_PATH, name)
@@ -138,16 +139,28 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
             constants.VALIDATOR_MANAGER_ADDRESS,
             tools.NETWORK_PATH,
             str(initial_weight),
+            (
+                str(args["fuji"]["validator_balance"])
+                if is_fuji
+                else constants.LOCAL_VALIDATOR_BALANCE
+            ),
         ]
         + [str(index) for index in initial_indexes],
     )
     _wait_for_rpc(plan, name, rpc_url, evm_chain_id)
 
+    # On Fuji, the aggregator and the relayer join the network through the
+    # public bootstrap nodes, which ignore the private addresses of the L1
+    # validators. They get the validators as peers instead.
+    peers = []
+    if is_fuji:
+        peers = _peers(plan, initial_nodes, initial_indexes)
+
     # 4. Deploy the ValidatorManager and load the first validator set into it.
     #    The first validators of the L1 sign a Warp message from the P-Chain
     #    that proves the conversion.
     aggregator_url = signature_aggregator.launch(
-        plan, args, name, l1.subnet_id, primary.rpc_url
+        plan, args, name, l1.subnet_id, primary.rpc_url, peers
     )
     tools.run_script(
         plan,
@@ -165,11 +178,14 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
         "validator_management": mode,
         "validator_manager_address": constants.VALIDATOR_MANAGER_ADDRESS,
     }
+    if is_fuji:
+        # The ICM relayer of the nightly test connects to these peers.
+        manifest["validator_peers"] = peers
 
     # 5. Deploy the token bridge between the C-Chain and the L1.
     if args["bridge"]:
         manifest["bridge"] = bridge.launch(
-            plan, args, name, state_path, primary.rpc_url, rpc_url
+            plan, args, name, state_path, primary.rpc_url, rpc_url, peers
         )
 
     # 6. Move a PoS L1 to staked validators.
@@ -330,6 +346,29 @@ def bootstrap_validator_count(validator_count):
 def bootstrap_validator_weight(validator_count):
     """Returns the P-Chain weight of each bootstrap validator of a PoS L1."""
     return validator_count * constants.POS_VALIDATOR_WEIGHT // 4
+
+
+def _peers(plan, nodes, indexes):
+    """Returns the node ID and staking address of each node, for ICM tools.
+
+    Args:
+        nodes: node contexts (src/node/launcher.star).
+        indexes: the generated identity of each node, in the same order.
+    Returns:
+        A list of {"id": node ID, "ip": "<IP address>:<staking port>"}.
+    """
+    ids = tools.read_json(
+        plan,
+        tools.NETWORK_PATH + "/network.json",
+        {str(n): ".nodes[{}].node_id".format(index) for n, index in enumerate(indexes)},
+    )
+    return [
+        {
+            "id": ids[str(n)],
+            "ip": "{}:{}".format(node.ip_address, constants.NODE_STAKING_PORT_NUMBER),
+        }
+        for n, node in enumerate(nodes)
+    ]
 
 
 def _wait_for_rpc(plan, l1_name, rpc_url, evm_chain_id):

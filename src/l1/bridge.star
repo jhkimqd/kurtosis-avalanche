@@ -1,5 +1,7 @@
 """Optional ICM token bridge between the C-Chain and one L1.
 
+With `network: fuji`, the C-Chain side lives on the Fuji C-Chain.
+
 The C-Chain side (ERC20TokenHome) locks CASH, an ERC-20 token the package
 deploys. The L1 side (NativeTokenRemote) mints the same amount as the L1's
 native token. An ICM relayer carries the messages between the two chains.
@@ -9,9 +11,12 @@ constants = import_module("../config/constants.star")
 tools = import_module("../tools/launcher.star")
 
 
-def launch(plan, args, l1_name, state_path, primary_rpc_url, l1_rpc_url):
+def launch(plan, args, l1_name, state_path, primary_rpc_url, l1_rpc_url, peers=[]):
     """Deploys the bridge contracts, starts the relayer, and funds the bridge.
 
+    Args:
+        peers: nodes that the relayer connects to directly, each {"id": node
+            ID, "ip": "<IP address>:<port>"}. On Fuji, the L1 validators.
     Returns:
         A dict of contract addresses: `token` and `home` on the C-Chain,
         `remote` on the L1, and `messenger` on both.
@@ -22,7 +27,7 @@ def launch(plan, args, l1_name, state_path, primary_rpc_url, l1_rpc_url):
         plan,
         "Deploying the ICM messenger and bridge contracts for {}".format(l1_name),
         "bridge.sh",
-        ["deploy"] + chains,
+        ["deploy"] + chains + [json.encode(peers)],
     )
     addresses = tools.read_json(
         plan,

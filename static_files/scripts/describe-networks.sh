@@ -22,6 +22,10 @@
 # primary-network/ adds blockchains.json (platform.getBlockchains); an L1
 # directory adds subnet.json (platform.getSubnet).
 #
+# For a Fuji deployment (`network: fuji`), primary-network/ describes Fuji:
+# no genesis.json, and its accounts.json lists addresses only. The funded
+# Fuji key, and the keys derived from it, are never written here.
+#
 # It needs bash, curl, and jq. STATE_DIR (default /state) is the state of the
 # setup scripts: the genesis files and the bridge relayer configuration.
 set -euo pipefail
@@ -73,9 +77,10 @@ rpc() {
 }
 
 # account <name> <role> <private-key> <evm-address>: one entry of accounts.json.
+# An empty private key leaves it out.
 account() {
     jq -n --arg name "$1" --arg role "$2" --arg key "$3" --arg address "$4" \
-        '{name: $name, role: $role, private_key: $key, evm_address: $address}'
+        '{name: $name, role: $role} + (if $key == "" then {} else {private_key: $key} end) + {evm_address: $address}'
 }
 
 ewoq() {
@@ -88,10 +93,12 @@ ewoq() {
 # relayer configuration that bridge.sh wrote. The relayer pays its gas from
 # this key and names the same account as its reward address.
 relayer() {
-    local config=$state/$1/bridge/relayer/config.json
+    local config=$state/$1/bridge/relayer/config.json key
+    key=0x$(jq -r '."destination-blockchains"[0]."account-private-key"' "$config")
+    # On Fuji the relayer key derives from the funded key.
+    [[ $fuji == false ]] || key=""
     account "relayer-$1" "Pays the gas of the ICM relayer $1-relayer, which delivers the bridge messages between the C-Chain and $1. Funded on both chains." \
-        "0x$(jq -r '."destination-blockchains"[0]."account-private-key"' "$config")" \
-        "$(jq -r '[."source-blockchains"[0]."message-contracts"[].settings."reward-address"][0]' "$config")"
+        "$key" "$(jq -r '[."source-blockchains"[0]."message-contracts"[].settings."reward-address"][0]' "$config")"
 }
 
 # ── Inputs ───────────────────────────────────────────────────────────────────
@@ -107,6 +114,7 @@ else
     exit 1
 fi
 manifest=$work/deployment.json
+fuji=$(jq -r '.primary_network.network == "fuji"' "$manifest")
 primary=$(jq -r .primary_network.rpc_url "$manifest")
 network_id=$(rpc "$primary/ext/info" info.getNetworkID '{}' | jq -r .networkID)
 if [[ $network_id != "$(jq -r .primary_network.network_id "$manifest")" ]]; then
@@ -122,10 +130,12 @@ dir=$work/primary-network
 mkdir -p "$dir"
 jq . <<<"$blockchains" >"$dir/blockchains.json"
 rpc "$primary/ext/bc/P" platform.getCurrentValidators '{}' >"$dir/validators.json"
-cp "$state/network/genesis.json" "$dir/genesis.json"
-jq --argjson blockchains "$blockchains" --arg empty "$EMPTY_ID" '
+# AvalancheGo knows the genesis of Fuji; the package generates only its own.
+[[ $fuji == true ]] || cp "$state/network/genesis.json" "$dir/genesis.json"
+# Fuji lists thousands of blockchains: too many for a command argument.
+jq --slurpfile blockchains "$dir/blockchains.json" --arg empty "$EMPTY_ID" '
     .primary_network as $p
-    | def chain($name): $blockchains.blockchains[] | select(.subnetID == $empty and .name == $name);
+    | def chain($name): $blockchains[0].blockchains[] | select(.subnetID == $empty and .name == $name);
     {
         name: "primary-network",
         network_id: $p.network_id,
@@ -143,8 +153,15 @@ jq --argjson blockchains "$blockchains" --arg empty "$EMPTY_ID" '
 role="Funded at genesis on the P-, X-, and C-Chain. Signs every setup transaction on the P-Chain and the C-Chain."
 [[ -z $bridged ]] || role+=" Holds the CASH test token, and is the TeleporterManager of its ERC20TokenHome on the C-Chain."
 {
-    ewoq "$role"
-    if [[ -n $bridged ]]; then
+    if [[ $fuji == true ]]; then
+        # The funded key and the messenger deployer are secret on Fuji.
+        if [[ -n $bridged ]]; then
+            for name in $(jq -r '.l1s[] | select(.bridge != null) | .name' "$manifest"); do relayer "$name"; done
+        fi
+    else
+        ewoq "$role"
+    fi
+    if [[ $fuji == false && -n $bridged ]]; then
         account messenger-deployer "Deploys TeleporterMessenger on the C-Chain and on each L1 with a bridge ($bridged), so that it has the same address everywhere." \
             "$MESSENGER_DEPLOYER_KEY" "$MESSENGER_DEPLOYER_ADDRESS"
         for name in $(jq -r '.l1s[] | select(.bridge != null) | .name' "$manifest"); do relayer "$name"; done
@@ -190,7 +207,8 @@ for ((i = 0; i < $(jq '.l1s | length' "$manifest"); i++)); do
         if [[ $has_bridge == true ]]; then
             account bridge-recipient "Receives the tokens of the bridge smoke test on $name, and spends one wei of them." \
                 "$BRIDGE_RECIPIENT_KEY" "$BRIDGE_RECIPIENT_ADDRESS"
-            account messenger-deployer "Deploys TeleporterMessenger, at the same address as on the C-Chain." \
+            # On Fuji, a key derived from the funded key deploys it.
+            [[ $fuji == true ]] || account messenger-deployer "Deploys TeleporterMessenger, at the same address as on the C-Chain." \
                 "$MESSENGER_DEPLOYER_KEY" "$MESSENGER_DEPLOYER_ADDRESS"
             account token-remote-deployer "Deploys NativeTokenRemote, at the address that the L1 genesis allows to mint the native token." \
                 "$TOKEN_REMOTE_DEPLOYER_KEY" "$TOKEN_REMOTE_DEPLOYER_ADDRESS"

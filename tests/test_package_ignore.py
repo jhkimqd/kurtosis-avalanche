@@ -32,6 +32,8 @@ class PackageIgnoreTest(unittest.TestCase):
             "contracts/cache/",
             "__pycache__/",
             "*.pyc",
+            # Arguments files that hold a funded Fuji key.
+            "*.local.yml",
         })
 
 

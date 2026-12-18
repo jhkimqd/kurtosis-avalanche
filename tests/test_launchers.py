@@ -208,7 +208,7 @@ class DeploymentTest(unittest.TestCase):
                 for path in kwargs["config"]:
                     self.assertNotIn("<", path, "runtime value in a rendered file name")
         convert = self.by_name(commands, "convert")[0]
-        self.assertEqual(convert[4:], ["self", constants.VALIDATOR_MANAGER_ADDRESS, "/state/network", "1000000", "2", "3"])
+        self.assertEqual(convert[4:], ["self", constants.VALIDATOR_MANAGER_ADDRESS, "/state/network", "1000000", "100", "2", "3"])
         self.assertEqual(
             [command[1] for command in commands],
             ["prepare", "create", "convert", "wait", "manager", "transfers", "wait", "wait", "rpcs"],
@@ -251,7 +251,7 @@ class DeploymentTest(unittest.TestCase):
         )
         # Identities: 3 primary, then validators 3..7, RPC 8, bootstrap 9..12.
         self.assertEqual(self.by_name(commands, "prepare")[0][3:], ["13", "3"])
-        self.assertEqual(self.by_name(commands, "convert")[0][7:], ["250000", "9", "10", "11", "12"])
+        self.assertEqual(self.by_name(commands, "convert")[0][7:], ["250000", "100", "9", "10", "11", "12"])
         self.assertEqual([command[6] for command in self.by_name(commands, "migrate")], ["3", "4", "5", "6", "7"])
         self.assertEqual(self.by_name(commands, "finalize")[0][6:], ["native-pos", "3", "4", "5", "6", "7"])
         self.assertEqual(
@@ -687,3 +687,89 @@ class ObservabilityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FujiDeploymentTest(unittest.TestCase):
+    KEY = "0x" + "cd" * 32
+
+    def run_package(self, **extra):
+        args = {"network": "fuji", "fuji": {"private_key": self.KEY, "validator_balance": 0.05},
+                "l1": {"validator_management": "poa", "validator_count": 1, "rpc_count": 1},
+                "metrics": False, "logs": False, "dashboards": False}
+        args.update(extra)
+        plan = starlark.FakePlan()
+        manifest = main.run(plan, args)
+        return plan, manifest, script_commands(plan)
+
+    def test_services_and_steps(self):
+        plan, manifest, commands = self.run_package()
+        # One local Fuji node replaces the Primary Network, and the C-Chain
+        # has no explorer: it is the public Fuji C-Chain.
+        self.assertEqual(
+            list(plan.services()),
+            ["tools", "fuji", "l1-0-validator-0", "l1-0-rpc-0", "l1-0-aggregator", "l1-0-relayer",
+             "explorer-db", "l1-0-explorer-api", "l1-0-explorer-web", "l1-0-explorer"],
+        )
+        self.assertEqual(commands[0], ["fuji.sh", "preflight", "1", "0.05", "1", "true"])
+        self.assertEqual(commands[1], ["network.sh", "identities", "/state/network", "3"])
+        convert = [command for command in commands if command[1] == "convert"][0]
+        self.assertEqual(convert[8:], ["0.05", "1"])
+        # The Fuji node syncs before the L1 is created.
+        waits = [kwargs for name, kwargs in plan.calls if name == "wait"]
+        self.assertEqual(waits[0]["service_name"], "fuji")
+        self.assertEqual(waits[0]["timeout"], "60m")
+
+    def test_nodes_join_fuji_through_the_local_node(self):
+        plan, _, _ = self.run_package()
+        fuji = plan.rendered("fuji-config")["node.json"]
+        self.assertEqual(fuji["network-id"], "fuji")
+        self.assertTrue(fuji["partial-sync-primary-network"])
+        # The Fuji node finds Fuji through the bootstrap nodes that AvalancheGo knows.
+        for flag in ("bootstrap-ids", "bootstrap-ips", "genesis-file", "upgrade-file"):
+            self.assertNotIn(flag, fuji)
+        validator = plan.rendered("l1-0-validator-0-config")["node.json"]
+        self.assertEqual(validator["network-id"], "fuji")
+        self.assertEqual(validator["bootstrap-ips"], "ip-of-fuji:9651")
+        self.assertEqual(validator["bootstrap-ids"], "<id>")
+        self.assertNotIn("genesis-file", validator)
+        self.assertTrue(validator["network-allow-private-ips"])
+        self.assertEqual(plan.services()["fuji"].max_memory, constants.FUJI_NODE_MAX_MEMORY)
+        self.assertEqual(plan.services()["fuji"].env_vars, {"GOMEMLIMIT": constants.FUJI_NODE_GO_MEMORY_LIMIT})
+        # The aggregator connects to the L1 validator directly.
+        aggregator = plan.rendered("l1-0-aggregator-config")["config.json"]
+        self.assertEqual(aggregator["p-chain-api"], {"base-url": "http://fuji:9650"})
+        self.assertEqual(aggregator["manually-tracked-peers"], [{"id": "<0>", "ip": "ip-of-l1-0-validator-0:9651"}])
+
+    def test_the_key_reaches_only_a_file_of_the_tools_service(self):
+        plan, manifest, _ = self.run_package()
+        tools = plan.services()["tools"]
+        self.assertEqual(tools.files["/secrets/fuji"], "fuji-key")
+        self.assertEqual(tools.env_vars["AVALANCHE_NETWORK_ID"], "5")
+        self.assertEqual(tools.env_vars["FUJI_KEY_FILE"], "/secrets/fuji/key")
+        secret = self.KEY[2:]
+        for command in plan.commands():
+            self.assertNotIn(secret, " ".join(command))
+        for name, kwargs in plan.calls:
+            if name == "add_service":
+                self.assertNotIn(secret, json.dumps(getattr(kwargs["config"], "env_vars", {}) or {}))
+            if name == "render_templates" and kwargs["name"] != "fuji-key":
+                self.assertNotIn(secret, json.dumps({k: v.data for k, v in kwargs["config"].items()}))
+        self.assertNotIn(secret, json.dumps(manifest))
+        self.assertEqual(manifest["args"]["fuji"]["private_key"], "<redacted>")
+
+    def test_manifest_names_fuji(self):
+        _, manifest, _ = self.run_package()
+        primary = manifest["primary_network"]
+        self.assertEqual((primary["network"], primary["network_id"], primary["c_chain_id"]), ("fuji", 5, 43113))
+        self.assertEqual(primary["c_chain_rpc_url"], "https://api.avax-test.network/ext/bc/C/rpc")
+        self.assertIsNone(primary["x_chain_rpc_url"])
+        self.assertEqual(primary["explorers"], constants.FUJI_EXPLORERS)
+        self.assertEqual(manifest["l1s"][0]["validator_peers"], [{"id": "<0>", "ip": "ip-of-l1-0-validator-0:9651"}])
+
+    def test_a_local_network_is_unchanged(self):
+        plan = starlark.FakePlan()
+        manifest = main.run(plan, {"l1": {"validator_management": "poa"}})
+        self.assertNotIn("validator_peers", manifest["l1s"][0])
+        self.assertNotIn("/secrets/fuji", plan.services()["tools"].files)
+        self.assertNotIn("AVALANCHE_NETWORK_ID", plan.services()["tools"].env_vars)
+        self.assertNotIn("manually-tracked-peers", plan.rendered("l1-0-aggregator-config")["config.json"])

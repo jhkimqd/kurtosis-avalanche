@@ -87,6 +87,7 @@ class EndpointsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         endpoints = json.loads(result.stdout)
         self.assertEqual(endpoints["primary_network"], {
+            "network": "local",
             "rpc_url": "http://127.0.0.1:40001",
             "p_chain_rpc_url": "http://127.0.0.1:40001/ext/bc/P",
             "x_chain_rpc_url": "http://127.0.0.1:40001/ext/bc/X",
@@ -126,6 +127,35 @@ class EndpointsTest(unittest.TestCase):
         endpoints = json.loads(result.stdout)
         self.assertEqual(endpoints["explorers"], [])
         self.assertNotIn("grafana_url", endpoints)
+
+    def test_fuji_uses_the_public_c_chain_and_links_each_l1(self):
+        manifest = {
+            "primary_network": {
+                "network": "fuji", "rpc_url": "http://fuji:9650", "c_chain_id": 43113,
+                "c_chain_rpc_url": "https://api.avax-test.network/ext/bc/C/rpc",
+                "c_chain_ws_url": "wss://api.avax-test.network/ext/bc/C/ws",
+                "explorers": {"subnet": "https://subnets-test.avax.network/subnets/"},
+            },
+            "l1s": [{"name": "l1-0", "subnet_id": "SubnetA", "blockchain_id": "ChainA", "evm_chain_id": 77777,
+                     "rpc_urls": ["http://l1-0-rpc-0:9650/ext/bc/ChainA/rpc"]}],
+        }
+        ports = {"fuji/rpc": "http://127.0.0.1:40001", "l1-0-rpc-0/rpc": "http://127.0.0.1:40002"}
+        result = self.run_script(manifest, ports, "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        endpoints = json.loads(result.stdout)
+        self.assertEqual(endpoints["primary_network"], {
+            "network": "fuji",
+            "rpc_url": "http://127.0.0.1:40001",
+            "p_chain_rpc_url": "http://127.0.0.1:40001/ext/bc/P",
+            "x_chain_rpc_url": None,
+            "c_chain_rpc_url": "https://api.avax-test.network/ext/bc/C/rpc",
+            "c_chain_ws_url": "wss://api.avax-test.network/ext/bc/C/ws",
+            "c_chain_id": 43113,
+        })
+        self.assertEqual(endpoints["l1s"][0]["subnet_url"], "https://subnets-test.avax.network/subnets/SubnetA")
+        table = self.run_script(manifest, ports).stdout.splitlines()
+        self.assertIn("P-Chain (Fuji)              http://127.0.0.1:40001/ext/bc/P", table)
+        self.assertFalse([line for line in table if line.startswith("X-Chain")])
 
     def test_a_missing_port_fails(self):
         ports = dict(PORTS)

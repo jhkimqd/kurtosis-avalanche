@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Generates the node identities and the genesis of the Primary Network.
 #
-#   network.sh prepare DIR COUNT PRIMARY_COUNT
+#   network.sh prepare    DIR COUNT PRIMARY_COUNT
+#   network.sh identities DIR COUNT
 #
 # It writes, before the first node starts:
 #
@@ -11,6 +12,9 @@
 #                    the EWOQ key and stakes the first PRIMARY_COUNT nodes.
 #   DIR/upgrade.json network upgrade schedule (static_files/upgrade.json):
 #                    every upgrade is active at genesis
+#
+# `identities` writes only nodes/ and network.json, for a Fuji deployment:
+# AvalancheGo knows the genesis and the upgrades of Fuji.
 #
 # AvalancheGo creates its own keys on its first start and reports its node ID
 # and proof of possession on its info API. The script starts the pinned
@@ -65,11 +69,12 @@ identity() {
     jq -c '.result | {node_id: .nodeID, pop: .nodePOP}' <<<"$result" >"$out/identity.json"
 }
 
-prepare() {
-    local dir=$1 count=$2 primaries=$3 i pid start lock total
-    [[ $count =~ ^[0-9]+$ && $primaries =~ ^[0-9]+$ ]] || die "invalid node counts"
-    ((primaries >= 1 && count >= primaries)) || die "invalid node counts"
-    [[ ! -e $dir/genesis.json ]] || die "refusing to replace existing network files"
+# identities DIR COUNT generates the identities of COUNT nodes and writes
+# DIR/network.json.
+identities() {
+    local dir=$1 count=$2 i pid
+    if ! [[ $count =~ ^[0-9]+$ ]] || ((count < 1)); then die "invalid node count"; fi
+    [[ ! -e $dir/network.json ]] || die "refusing to replace existing network files"
     mkdir -p "$dir"
 
     # Generate the identities in batches of PARALLEL nodes.
@@ -84,6 +89,14 @@ prepare() {
     done
     for ((i = 0; i < count; i++)); do cat "$dir/nodes/$i/identity.json"; done |
         jq -s '{nodes: .}' | atomic_write "$dir/network.json"
+}
+
+prepare() {
+    local dir=$1 count=$2 primaries=$3 start lock total
+    [[ $count =~ ^[0-9]+$ && $primaries =~ ^[0-9]+$ ]] || die "invalid node counts"
+    ((primaries >= 1 && count >= primaries)) || die "invalid node counts"
+    [[ ! -e $dir/genesis.json ]] || die "refusing to replace existing network files"
+    identities "$dir" "$count"
 
     # Start the network one minute in the past and keep the genesis validators
     # staked for ten years, so a long-lived devnet never loses its validators.
@@ -130,7 +143,11 @@ main() {
         (($# == 4)) || die "usage: network.sh prepare DIR COUNT PRIMARY_COUNT"
         prepare "$2" "$3" "$4"
         ;;
-    *) die "usage: network.sh prepare DIR COUNT PRIMARY_COUNT" ;;
+    identities)
+        (($# == 3)) || die "usage: network.sh identities DIR COUNT"
+        identities "$2" "$3"
+        ;;
+    *) die "usage: network.sh prepare DIR COUNT PRIMARY_COUNT | identities DIR COUNT" ;;
     esac
 }
 

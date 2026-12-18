@@ -2,14 +2,37 @@
 
 # ── Networks ─────────────────────────────────────────────────────────────────
 
-# Avalanche network ID of the local Primary Network. The setup scripts sign only
-# for a node that reports this ID, so they never sign for Fuji or Mainnet.
+# Avalanche network ID of the local Primary Network. With `network: local`, the
+# setup scripts sign only for a node that reports this ID.
 NETWORK_ID = 88888
 
 # EVM chain ID of the local C-Chain. The generated genesis reuses the network ID.
 C_CHAIN_ID = 88888
 
+# Fuji is the public Avalanche test network. With `network: fuji`, the L1s
+# register on the Fuji P-Chain instead of a local one (ADR 0022). The setup
+# scripts then sign only for a node that reports this ID, never for Mainnet.
+FUJI_NETWORK_ID = 5
+
+# EVM chain ID of the Fuji C-Chain.
+FUJI_C_CHAIN_ID = 43113
+
+# Public explorers of Fuji. Append a transaction ID, a subnet ID, or an EVM
+# address to the matching URL.
+FUJI_EXPLORERS = {
+    "p_chain_tx": "https://subnets-test.avax.network/p-chain/tx/",
+    "subnet": "https://subnets-test.avax.network/subnets/",
+    "c_chain_tx": "https://testnet.snowtrace.io/tx/",
+    "c_chain_address": "https://testnet.snowtrace.io/address/",
+}
+
 # ── Enums ────────────────────────────────────────────────────────────────────
+
+# Which Primary Network the L1s attach to.
+NETWORK = struct(
+    local="local",  # A Primary Network that the package starts in the enclave.
+    fuji="fuji",  # The public Fuji test network.
+)
 
 # How an L1 decides who may validate it.
 VALIDATOR_MANAGEMENT = struct(
@@ -23,6 +46,9 @@ NODE_ROLE = struct(
     validator="validator",  # L1 validator: runs the L1 chain and follows the P-Chain.
     bootstrap="bootstrap",  # Temporary L1 validator that exists only during PoS setup.
     rpc="rpc",  # L1 node that serves the RPC API and does not validate.
+    # Local node of the Fuji network (`network: fuji`). It follows the Fuji
+    # P-Chain, serves its API to the enclave, and connects the L1 nodes to Fuji.
+    fuji="fuji",
 )
 
 # ── Images ───────────────────────────────────────────────────────────────────
@@ -106,6 +132,19 @@ NODE_LOGS_VOLUME_KEY = "node-logs"
 # Upper bounds, not reservations: CPU in millicores, memory in megabytes.
 NODE_MAX_CPU = 1000
 NODE_MAX_MEMORY = 1536
+# A node of a Fuji deployment syncs the whole Fuji P-Chain on its first start.
+# A sync of 310,000 blocks took two cores for about 8 minutes (December 2026).
+# The node then held 1.2 GB of live heap, but 2.9 GB of memory: Go collects
+# garbage only when the heap has doubled. A soft limit for the Go runtime
+# (GOMEMLIMIT) makes it collect earlier, so that several nodes fit on one
+# machine; the hard limit stays above it.
+FUJI_NODE_MAX_CPU = 2000
+FUJI_NODE_MAX_MEMORY = 4096
+FUJI_NODE_GO_MEMORY_LIMIT = "2560MiB"
+
+# The service name of the node that follows Fuji in a `network: fuji`
+# deployment.
+FUJI_NODE_NAME = "fuji"
 BOOTSTRAP_NODE_MAX_CPU = 500
 BOOTSTRAP_NODE_MAX_MEMORY = 512
 # Alloy and Prometheus hold every metric series of every node, so their limit
@@ -141,6 +180,10 @@ POA_VALIDATOR_WEIGHT = 1000000
 # static_files/scripts/staking.sh: a stake of 1 token divided by a
 # weight-to-value factor of 5e12.
 POS_VALIDATOR_WEIGHT = 200000
+
+# P-Chain balance of each L1 validator of a local network, in AVAX. The P-Chain
+# takes its continuous validator fee from it.
+LOCAL_VALIDATOR_BALANCE = "100"
 
 # Transfers sent on each L1 as a final smoke test.
 SMOKE_TRANSACTION_COUNT = 5

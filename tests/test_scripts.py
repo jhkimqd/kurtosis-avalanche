@@ -303,5 +303,144 @@ class GuardTest(unittest.TestCase):
         self.assertIn('[[ $got == "$NETWORK_ID" ]]', (SCRIPTS / "lib.sh").read_text())
 
 
+
+def fuji_bash(script, key="0x" + "cd" * 32, source="lib.sh"):
+    """Runs bash code as in the tools service of a Fuji deployment."""
+    with tempfile.TemporaryDirectory() as directory:
+        key_file = Path(directory, "key")
+        key_file.write_text(key)
+        return subprocess.run(
+            ["bash", "-c", 'source "$1"; ' + script, "bash", str(SCRIPTS / source)],
+            capture_output=True, text=True,
+            env=dict(os.environ, CONTRACTS=str(CONTRACTS), AVALANCHE_NETWORK_ID="5", FUJI_KEY_FILE=str(key_file),
+                     C_CHAIN_RPC_URL="https://fuji.example/ext/bc/C/rpc", C_CHAIN_WS_URL="wss://fuji.example/ext/bc/C/ws",
+                     FUJI_NODE_URI="http://fuji:9650"),
+        )
+
+
+class FujiGuardTest(unittest.TestCase):
+    def test_only_the_local_network_and_fuji(self):
+        self.assertEqual(fuji_bash("echo $NETWORK_ID; on_fuji && echo fuji").stdout.split(), ["5", "fuji"])
+        for network in ("1", "12345"):
+            with self.subTest(network=network):
+                result = subprocess.run(["bash", "-c", 'source "$1"', "bash", str(SCRIPTS / "lib.sh")],
+                                        capture_output=True, text=True, env=dict(os.environ, AVALANCHE_NETWORK_ID=network))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unsupported network ID", result.stderr)
+
+    def test_network_only_compares_with_the_deployment(self):
+        answer = 'rpc() { echo \'{"networkID":"%s"}\'; }; network_only http://node:9650/ext/bc/P && echo ok'
+        self.assertEqual(fuji_bash(answer % "5").stdout.strip(), "ok")
+        result = fuji_bash(answer % "88888")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("require network 5", result.stderr)
+        result = bash(answer % "5", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("require network 88888", result.stderr)
+
+    def test_funded_key_rejects_the_placeholder_and_a_bad_form(self):
+        self.assertEqual(fuji_bash("funded_key").stdout.strip(), "0x" + "cd" * 32)
+        for key, message in (("0x" + "0" * 64, "placeholder"), ("0x12", "64 hex digits")):
+            with self.subTest(key=key):
+                result = fuji_bash("funded_key", key=key)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+        result = bash("funded_key", check=False)
+        self.assertIn("only in a Fuji deployment", result.stderr)
+
+    def test_public_keys_never_sign_for_the_fuji_c_chain(self):
+        self.assertEqual(out("public_key $EWOQ_KEY && public_key $(dev_key 9) && echo public"), "public")
+        self.assertEqual(out("public_key 0x" + "cd" * 32 + " || echo secret"), "secret")
+        on_c_chain = "cast() { echo 43113; }; "
+        for key in ("$EWOQ_KEY", "$(dev_key 9)"):
+            with self.subTest(key=key):
+                result = fuji_bash(on_c_chain + "refuse_public_key https://fuji.example/ext/bc/C/rpc " + key)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("refusing to sign for the Fuji C-Chain", result.stderr)
+        # The funded key signs there, and the public keys sign for an L1.
+        self.assertEqual(fuji_bash(on_c_chain + "refuse_public_key url 0x" + "cd" * 32 + " && echo ok").stdout.strip(), "ok")
+        self.assertEqual(fuji_bash("cast() { echo 77777; }; refuse_public_key url $EWOQ_KEY && echo ok").stdout.strip(), "ok")
+        # A local network never asks for the chain ID.
+        self.assertEqual(out("cast() { exit 1; }; refuse_public_key url $EWOQ_KEY && echo ok"), "ok")
+
+    def test_signer_and_c_chain_follow_the_network(self):
+        self.assertEqual(fuji_bash("cast() { echo 43113; }; default_signer url").stdout.strip(), "0x" + "cd" * 32)
+        self.assertEqual(fuji_bash("cast() { echo 77777; }; default_signer url").stdout.strip(), out("echo $EWOQ_KEY"))
+        self.assertEqual(fuji_bash("c_chain_rpc http://fuji:9650").stdout.strip(), "https://fuji.example/ext/bc/C/rpc")
+        self.assertEqual(fuji_bash("c_chain_ws http://fuji:9650").stdout.strip(), "wss://fuji.example/ext/bc/C/ws")
+        self.assertEqual(out("c_chain_rpc http://primary-0:9650/ext/bc/P"), "http://primary-0:9650/ext/bc/C/rpc")
+        self.assertEqual(out("c_chain_ws http://primary-0:9650/ext/bc/P"), "ws://primary-0:9650/ext/bc/C/ws")
+
+    @unittest.skipUnless(HAS_CAST, "cast is required")
+    def test_derived_keys_are_stable_secret_and_distinct(self):
+        first = fuji_bash("derived_key teleporter-deployer; derived_key relayer:A; derived_key relayer:B").stdout.split()
+        self.assertEqual(len(set(first)), 3)
+        self.assertEqual(fuji_bash("derived_key teleporter-deployer").stdout.strip(), first[0])
+        other = fuji_bash("derived_key teleporter-deployer", key="0x" + "ef" * 32).stdout.strip()
+        self.assertNotEqual(other, first[0])
+        self.assertFalse(any(("cd" * 32) in key for key in first))
+
+    def test_derived_key_stops_without_the_funded_key(self):
+        result = fuji_bash("cast() { echo \"$*\"; }; derived_key teleporter-deployer", key="0x12")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("kurtosis-avalanche", result.stdout)
+
+    def test_fuji_deployment_identity_names_the_fuji_node(self):
+        # Fuji's genesis is the same for every deployment; the node ID of the
+        # enclave's Fuji node tells two deployments apart.
+        stubs = r"""
+            rpc() {
+                case $2 in
+                info.getNetworkID) echo '{"networkID":"5"}' ;;
+                platform.getBlockByHeight) echo '{"block":"0x00"}' ;;
+                info.getNodeID) echo "{\"nodeID\":\"$NODE\"}" ;;
+                esac
+            }
+            TOOLS_INSTANCE=devnet
+        """
+        first = fuji_bash(stubs + "NODE=NodeID-A deployment_identity https://fuji.example/ext/bc/C/rpc").stdout.strip()
+        second = fuji_bash(stubs + "NODE=NodeID-B deployment_identity https://fuji.example/ext/bc/C/rpc").stdout.strip()
+        self.assertTrue(first.endswith(":NodeID-A"), first)
+        self.assertNotEqual(first, second)
+        result = fuji_bash(stubs + "NODE=bogus deployment_identity http://fuji:9650")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(out(stubs.replace("TOOLS_INSTANCE=devnet", "").replace("\"5\"", "\"88888\"")
+                             + "TOOLS_INSTANCE=devnet; deployment_identity http://primary-0:9650").count(":"), 1)
+
+    def test_platform_cli_gets_the_key_from_its_environment(self):
+        script = 'platform-cli() { echo "${AVALANCHE_PRIVATE_KEY:-}|$*"; }; platform http://fuji:9650 subnet create'
+        printed = fuji_bash(script).stdout.strip()
+        key, arguments = printed.split("|")
+        self.assertEqual(key, "0x" + "cd" * 32)
+        self.assertNotIn("cd" * 32, arguments)
+        self.assertIn("--network-id 5", arguments)
+        self.assertNotIn("--key-name", arguments)
+        self.assertIn("--key-name ewoq", out(script.replace("http://fuji:9650", "http://primary-0:9650")))
+
+
+    def test_reclaim_disables_each_validator_with_a_balance(self):
+        with tempfile.TemporaryDirectory() as state:
+            Path(state, "l1-0").mkdir()
+            Path(state, "l1-0", "chain.json").write_text('{"subnet_id": "SubnetA"}')
+            stubs = r"""
+                rpc() {
+                    case $2 in
+                    info.getNetworkID) echo '{"networkID":"5"}' ;;
+                    platform.getBlockByHeight) echo '{"block":"0x00"}' ;;
+                    info.getNodeID) echo '{"nodeID":"NodeID-Fuji"}' ;;
+                    platform.getCurrentValidators) echo '{"validators":[
+                        {"validationID":"Active","balance":"50000000"},{"validationID":"Done","balance":"0"}]}' ;;
+                    esac
+                }
+                platform-cli() { echo "Submitting transaction..."; echo "Disable L1 Validator TX: TxOfActive"; }
+            """
+            result = fuji_bash(stubs + "STATE={0}; TOOLS_INSTANCE=test; reclaim http://fuji:9650".format(state), source="fuji.sh")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("disabled validator Active and reclaimed 0.050000000 AVAX", result.stderr)
+            journal = json.loads(Path(state, "l1-0", "disable-Active.pchain.json").read_text())
+            self.assertEqual(journal["tx_id"], "TxOfActive")
+            self.assertFalse(Path(state, "l1-0", "disable-Done.pchain.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

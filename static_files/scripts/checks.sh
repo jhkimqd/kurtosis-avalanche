@@ -26,7 +26,8 @@ wait_rpc() {
 transfers() {
     local url=$1 count=$2 before after start submitted receipt status success=0 i
     if ! [[ $count =~ ^[0-9]+$ ]] || ((count < 1 || count > 10000)); then die "count must be between 1 and 10000"; fi
-    local_only "$url"
+    network_only "$url"
+    refuse_public_key "$url" "$EWOQ_KEY"
     before=$(cast balance "$RECIPIENT" -r "$url")
     start=$(date +%s%3N)
     for ((i = 0; i < count; i++)); do

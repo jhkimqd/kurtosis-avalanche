@@ -2,7 +2,7 @@
 # The first steps of the L1 lifecycle (ACP-77). See docs/l1-lifecycle.md.
 #
 #   l1.sh create  URI DIR GENESIS CHAIN_ID OVERRIDES BRIDGE CHAIN_CONFIG SUBNET_CONFIG
-#   l1.sh convert URI DIR MANAGER_CHAIN MANAGER NETWORK_DIR WEIGHT INDEX...
+#   l1.sh convert URI DIR MANAGER_CHAIN MANAGER NETWORK_DIR WEIGHT BALANCE INDEX...
 #   l1.sh manager URI RPC DIR AGGREGATOR
 #
 # URI is the URL of a Primary Network node, RPC the EVM RPC URL of the L1, DIR
@@ -64,7 +64,7 @@ blockchain_on_subnet() {
 create() {
     local uri=$1 dir=$2 base=$3 chain_id=$4 overrides=$5 bridge=$6 chain_config=$7 subnet_config=$8
     local subnet chain genesis
-    local_only "$uri"
+    network_only "$uri"
     [[ $chain_id =~ ^[0-9]+$ ]] || die "invalid chain ID $chain_id"
     mkdir -p "$dir"
     genesis=$(l1_genesis "$base" "$chain_id" "$overrides" "$bridge")
@@ -104,18 +104,20 @@ converted() {
 
 # convert turns the subnet into an L1 with a ConvertSubnetToL1Tx. The
 # ValidatorManager lives at MANAGER on MANAGER_CHAIN ("self": the L1 itself).
-# Each first validator, picked by its node index, gets WEIGHT and 100 AVAX on
-# the P-Chain, from which the P-Chain takes its continuous validator fee. The
-# EWOQ key owns the remaining balance and may deactivate the validator.
+# Each first validator, picked by its node index, gets WEIGHT and BALANCE AVAX
+# on the P-Chain, from which the P-Chain takes its continuous validator fee.
+# The signing key (EWOQ, or the funded key on Fuji) owns the remaining balance
+# and may deactivate the validator.
 convert() {
-    local uri=$1 dir=$2 manager_chain=$3 manager=$4 network=$5 weight=$6 subnet chain validators tx
-    shift 6
-    local_only "$uri"
+    local uri=$1 dir=$2 manager_chain=$3 manager=$4 network=$5 weight=$6 balance=$7 subnet chain validators tx
+    shift 7
+    network_only "$uri"
     subnet=$(jq -r .subnet_id "$dir/chain.json")
     chain=$(jq -r .blockchain_id "$dir/chain.json")
     [[ $manager_chain != self ]] || manager_chain=$chain
     [[ $manager =~ ^0x[0-9a-fA-F]{40}$ ]] || die "manager must be a 20-byte hex address"
     [[ $weight =~ ^[1-9][0-9]*$ ]] || die "invalid conversion weight"
+    [[ $balance =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "invalid validator balance $balance"
     (($# > 0)) || die "convert needs at least one validator index"
     # The P-Chain requires the validators sorted by node ID; the order is also
     # the index of each validator in the justification of its removal.
@@ -135,7 +137,7 @@ convert() {
         --validator-bls-public-keys "$(jq -r 'map(.public_key) | join(",")' <<<"$validators")" \
         --validator-bls-pops "$(jq -r 'map(.pop) | join(",")' <<<"$validators")" \
         --validator-weights "$(jq -r 'map(.weight) | join(",")' <<<"$validators")" \
-        --validator-balance 100)
+        --validator-balance "$balance")
     jq -n --arg tx "$tx" --arg chain "$manager_chain" --arg manager "$manager" --argjson validators "$validators" \
         '{tx_id: $tx, manager_chain: $chain, manager: $manager, validators: $validators}' | atomic_write "$dir/conversion.json"
 }
@@ -192,7 +194,7 @@ main() {
         create "${@:2}"
         ;;
     convert)
-        (($# >= 8)) || die "convert requires URI, state directory, manager chain, address, network directory, validator weight, node indexes"
+        (($# >= 9)) || die "convert requires URI, state directory, manager chain, address, network directory, validator weight, validator balance, node indexes"
         convert "${@:2}"
         ;;
     manager)

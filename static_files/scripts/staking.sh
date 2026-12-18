@@ -127,7 +127,7 @@ migrate() {
     local uri=$1 url=$2 dir=$3 aggregator=$4 index=$5 mode=$6
     local contract subnet chain manager library migration staking reward settings token node node_hex
     local owner value args data receipt unsigned validation_hex validation_id target height signed ack signed_ack state
-    local_only "$uri"
+    network_only "$uri"
     contract=$(staking_contract "$mode")
     subnet=$(jq -r .subnet_id "$dir/chain.json")
     chain=$(jq -r .blockchain_id "$dir/chain.json")

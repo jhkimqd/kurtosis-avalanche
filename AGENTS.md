@@ -1,6 +1,6 @@
 # kurtosis-avalanche
 
-Kurtosis package for local Avalanche devnets: a Primary Network (P-, X-, and C-Chain) that stands in for Avalanche Mainnet, with one or more Avalanche L1s attached. Entry point: `main.star`. User documentation: `README.md`.
+Kurtosis package for local Avalanche devnets: a Primary Network (P-, X-, and C-Chain) that stands in for Avalanche Mainnet, with one or more Avalanche L1s attached. With `network: fuji`, the L1s attach to the public Fuji test network instead (`docs/fuji.md`, ADR 0022). Entry point: `main.star`. User documentation: `README.md`.
 
 This file guides coding agents and human contributors. Read it before you change the repository.
 
@@ -57,16 +57,17 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | `src/explorer/launcher.star` | The optional Blockscout explorers, their nginx proxies, and their PostgreSQL database. |
 | `src/tools/launcher.star` | The tools service, the helpers that run the setup scripts in it (`run_script`), and the run of `describe-networks.sh`. |
 | `tools/` | The Dockerfile of the tools image: AvalancheGo, `platform-cli`, `cast`, curl, and jq. No code of the package (ADR 0018). |
-| `static_files/scripts/` | The setup scripts that run in the tools service: `network.sh` (identities, genesis), `l1.sh` (create, convert, ValidatorManager), `staking.sh` (PoA to PoS), `bridge.sh`, `checks.sh`, `icm.sh` (nightly), `describe-networks.sh`; shared helpers in `lib.sh`. |
+| `static_files/scripts/` | The setup scripts that run in the tools service: `network.sh` (identities, genesis), `l1.sh` (create, convert, ValidatorManager), `staking.sh` (PoA to PoS), `bridge.sh`, `checks.sh`, `icm.sh` (nightly), `fuji.sh` (Fuji preflight and reclaim), `describe-networks.sh`; shared helpers in `lib.sh`. |
 | `static_files/` | Base L1 genesis, the shell scripts that run in the tools service (`static_files/scripts/`), the contract artifacts (`static_files/contracts/hashes.json` pins them), the Alloy pipelines (`static_files/observability/alloy/`), and the generated Grafana dashboards (`static_files/observability/grafana/dashboards/`). |
 | `contracts/` | Sources of the two test tokens, the nightly message receiver, and the reproducible artifact build. |
-| `examples/` | The two documented networks: `poa.yml`, `pos.yml`. |
+| `examples/` | The three documented networks: `poa.yml`, `pos.yml`, and `fuji.yml` (with a placeholder key). |
 | `.github/configs/` | Arguments files for CI coverage only. |
 | `docs/config/` | Reference of the AvalancheGo options. |
 | `docs/l1-lifecycle.md` | How the package activates an L1, step by step, and how to check it. |
 | `docs/network-parameters.md` | Fees, block limits, and staking values of the devnet next to Mainnet and Fuji, with their sources. |
 | `docs/observability.md` | The observability stack: dashboards, labels, and limits. |
 | `docs/explorer.md` | The block explorers: addresses, node changes, the P-Chain and X-Chain APIs, and limits. |
+| `docs/fuji.md` | `network: fuji`: the L1s on Fuji, the funded key, costs, and cleanup. |
 | `docs/adr/` | Architecture decision records. |
 | `helpers/` | Tools that run on your machine and in CI, never in the enclave: `endpoints.sh` (print the addresses of a running devnet), `check-devnet.sh` (check a running devnet), `check-observability.sh` (check its observability stack), `check-package.sh` (lint and plan), `check-alloy.sh` (load the Alloy pipelines), `build.sh`, `check-contracts.sh`, `export-contracts.py` (runs in the contract build), `gen-config-reference.py`, `gen-dashboards.py`, `watch-versions.py` (fail while a pin is behind an upstream release). The setup scripts that run in the tools service live in `static_files/scripts/`. |
 | `tests/` | Python unit tests. `tests/starlark.py` loads the Starlark modules in Python. |
@@ -90,13 +91,13 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | Change a contract artifact | `contracts/` → `bash helpers/check-contracts.sh refresh` → review the diff |
 | Add a CI-only network | `.github/configs/<name>.yml` → the matrix in `.github/workflows/integration.yml` |
 
-`examples/pos.yml` must name every argument with its default, except `images`, which it shows as a comment. `examples/` holds exactly two files. The tests enforce both rules.
+`examples/pos.yml` must name every argument with its default, except `images`, which it shows as a comment. `examples/` holds exactly three files. The tests enforce both rules.
 
 ## Quick reference
 
 | | |
 | --- | --- |
-| Network ID | `88888` (fixed; see ADR 0002) |
+| Network ID | `88888` (see ADR 0002); `5` with `network: fuji` (ADR 0022) |
 | C-Chain ID | `88888` |
 | L1 chain ID | `77777`; L1 number `n` uses `77777 + n` |
 | AvalancheGo | v1.15.4, commit `bcbf7be7a1f63cae85954a6e8ede1c52b2a8dfbb` |
@@ -108,7 +109,7 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | Grafana | `kurtosis port print <enclave> grafana http`; no login to look, `admin` / `admin` to edit |
 | Explorers (default; `explorer: false` turns them off) | `c-chain-explorer`, `l1-<n>-explorer` (nginx in front of the web app and the API); `bash helpers/endpoints.sh <enclave>` prints the addresses; API under `/api/v2` |
 
-Service names: `primary-<n>`, `l1-<i>-validator-<n>`, `l1-<i>-rpc-<n>`, `l1-<i>-bootstrap-<n>` (temporary, PoS setup only), `l1-<i>-aggregator`, `l1-<i>-relayer`, `alloy`, `prometheus`, `loki`, `grafana`, `explorer-db`, `c-chain-explorer-api`, `c-chain-explorer-web`, `c-chain-explorer`, `l1-<i>-explorer-api`, `l1-<i>-explorer-web`, `l1-<i>-explorer`, `tools`. All indexes start at 0.
+Service names: `primary-<n>` (or `fuji` with `network: fuji`), `l1-<i>-validator-<n>`, `l1-<i>-rpc-<n>`, `l1-<i>-bootstrap-<n>` (temporary, PoS setup only), `l1-<i>-aggregator`, `l1-<i>-relayer`, `alloy`, `prometheus`, `loki`, `grafana`, `explorer-db`, `c-chain-explorer-api`, `c-chain-explorer-web`, `c-chain-explorer`, `l1-<i>-explorer-api`, `l1-<i>-explorer-web`, `l1-<i>-explorer`, `tools`. All indexes start at 0.
 
 Labels on every metric and log line of a node: `job` (`avalanche`), `node` (the service name), `role`, and `l1` (L1 nodes only). Logs add `logger` (the log file: `main`, `P`, `X`, `C`, or a blockchain ID) and `level`.
 
@@ -132,7 +133,8 @@ These follow kurtosis-pos (`src/config/`, launcher contract) and kurtosis-cdk (`
 ## Script conventions (`static_files/scripts/`)
 
 - Reuse a released tool before you write code: `platform-cli` for P-Chain transactions, `cast` for EVM transactions and ABI encoding, curl and jq for JSON-RPC and JSON. Bash in `lib.sh` only fills gaps that no tool covers (ADR 0018).
-- The scripts sign only for network `88888` (`local_only` in `lib.sh`) and only where `TOOLS_INSTANCE` is set, which is the tools service. Do not weaken either check.
+- The scripts sign only for the network of the deployment (`network_only` in `lib.sh`: `88888`, or `5` where the package set `AVALANCHE_NETWORK_ID` for `network: fuji`) and only where `TOOLS_INSTANCE` is set, which is the tools service. They never sign for Mainnet. Do not weaken either check.
+- On Fuji, a public development key (EWOQ, `dev_key`) never signs for the Fuji C-Chain (`refuse_public_key`). The funded Fuji key comes from `funded_key`; never pass it on a command line of `tools.run_script`, write it to a journal, or print it.
 - Every setup transaction goes through `pchain_step` (P-Chain) or `evm_tx` (EVM). `evm_tx` writes the signed bytes to a journal before it sends them, so a repeated step resends the same bytes. `pchain_step` writes a pending journal first; give it a check that finds the result on the P-Chain where one exists. Only the test transfers of `checks.sh transfers` have no journal.
 - Give each journal a stable name. A new step needs a new name.
 - A script sources `lib.sh` (`set -euo pipefail`, `inherit_errexit`) and runs its `main` only when executed, so that a test can source its functions.
@@ -157,7 +159,7 @@ These follow kurtosis-pos (`src/config/`, launcher contract) and kurtosis-cdk (`
 2. `python3 -m unittest discover -s tests` passes with PyYAML installed.
 3. `bash helpers/check-package.sh` plans every arguments file.
 4. `bash helpers/build.sh` passes if `tools/` changed. shellcheck passes if `static_files/scripts/` changed. `bash helpers/check-alloy.sh` passes if `static_files/observability/alloy/` changed.
-5. `kurtosis run --enclave <new-enclave> . --args-file examples/poa.yml` passes if `src/`, `tools/`, or `static_files/scripts/` changed. Also run `examples/pos.yml` if the change touches staking, the bridge, node config, or the observability stack; then `bash helpers/check-observability.sh <enclave>` passes. Both examples run the explorers; then `bash helpers/check-devnet.sh <enclave>` passes.
+5. `kurtosis run --enclave <new-enclave> . --args-file examples/poa.yml` passes if `src/`, `tools/`, or `static_files/scripts/` changed. A change to the Fuji path also needs a run of a copy of `examples/fuji.yml` with a funded key; CI cannot run it. Also run `examples/pos.yml` if the change touches staking, the bridge, node config, or the observability stack; then `bash helpers/check-observability.sh <enclave>` passes. Both examples run the explorers; then `bash helpers/check-devnet.sh <enclave>` passes.
 6. Remove the enclaves that you started.
 
 ## Decisions and commits
@@ -169,5 +171,5 @@ These follow kurtosis-pos (`src/config/`, launcher contract) and kurtosis-cdk (`
 
 ## Out of scope
 
-- A connection to Fuji or Mainnet. The package is a closed local network.
+- A connection to Mainnet. Fuji only through `network: fuji` (ADR 0022); otherwise the package is a closed local network.
 - Production key handling or remote BLS signing.

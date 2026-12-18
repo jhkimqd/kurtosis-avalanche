@@ -6,3 +6,5 @@ contracts/out/
 contracts/cache/
 __pycache__/
 *.pyc
+# Arguments files with a real key (examples/fuji.yml) never enter the package.
+*.local.yml
