@@ -18,7 +18,9 @@
 #      answer on the address that helpers/endpoints.sh prints.
 #
 # On Fuji (`network: fuji`), step 1 checks the local Fuji node instead, and
-# step 4 skips the C-Chain: the public EWOQ key never signs on Fuji.
+# step 4 skips the C-Chain: the public EWOQ key never signs on Fuji. The
+# check never calls a Fuji endpoint outside the enclave: a public network
+# serves only the deployment's own transactions.
 #
 # It needs Docker, the Kurtosis CLI, curl, and jq. It signs with the public
 # EWOQ development key and sends a few transactions. Foundry's `cast` runs in a
@@ -143,8 +145,8 @@ if [[ $fuji == true ]]; then
     else
         fail "the enclave has no network-description artifact"
     fi
-    echo "C-Chain (Fuji, public endpoint; the check sends no transaction)"
-    check_host_rpc "$(jq -r .primary_network.c_chain_rpc_url "$endpoints")" "$(jq -r .primary_network.c_chain_id "$manifest")"
+    # The check never calls the Fuji C-Chain endpoint: a public network is
+    # used only by the deployment's own transactions.
 else
 echo "Primary Network"
 check "network ID" "$(api primary-0 /ext/info info.getNetworkID '{}' | jq -r .networkID)" \
