@@ -63,14 +63,14 @@ IMAGES = {
     "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
     # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
     "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
-    # Alloy v1.22.1. Collects the metrics and logs and sends them to the stores.
-    "alloy": "grafana/alloy@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9",
+    # Alloy v1.23.0. Collects the metrics and logs and sends them to the stores.
+    "alloy": "grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
     # Grafana v13.4.0. Shows the metrics and logs on dashboards.
     "grafana": "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
     # Loki v3.7.11. Stores the logs.
     "loki": "grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
-    # Prometheus v3.16.0. Stores the metrics.
-    "prometheus": "prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06",
+    # Prometheus v3.17.0. Stores the metrics.
+    "prometheus": "prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
     # Blockscout 9.0.2, the newest GPL-3.0 release with a public image (see
     # ADR 0014). Indexes an EVM chain and serves the explorer API.
     "blockscout": "ghcr.io/blockscout/blockscout@sha256:7659f168e4e2f6b73dd559ae5278fe96ba67bc2905ea01b57a814c68adf5a9dc",
