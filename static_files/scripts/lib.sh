@@ -44,6 +44,8 @@ LOCAL_NETWORK_ID=88888
 # Network ID and C-Chain EVM chain ID of Fuji, the public test network.
 FUJI_NETWORK_ID=5
 FUJI_C_CHAIN_ID=43113
+# Blockchain ID of the Fuji C-Chain.
+FUJI_C_CHAIN_BLOCKCHAIN_ID=yH8D7ThNJkxmtkuv2jgBa4P1Rn3Qpr4pPr7QYNfcdoS6k6HWp
 # The network of this deployment. The tools service sets AVALANCHE_NETWORK_ID
 # only for `network: fuji`. The scripts never sign for any other network.
 NETWORK_ID=${AVALANCHE_NETWORK_ID:-$LOCAL_NETWORK_ID}
@@ -284,8 +286,18 @@ base_uri() { echo "${1%%/ext/*}"; }
 
 # network_only URI fails unless the node at URI belongs to the network of
 # this deployment: 88888, or Fuji in a Fuji deployment.
+#
+# The Fuji C-Chain endpoint of a Fuji deployment (C_CHAIN_RPC_URL) can be any
+# provider's EVM endpoint, without the AvalancheGo info API: it must report
+# the chain ID of the Fuji C-Chain instead.
 network_only() {
     local got
+    if on_fuji && [[ $1 == "${C_CHAIN_RPC_URL:-}" ]]; then
+        got=$(cast chain-id -r "$1")
+        [[ $got == "$FUJI_C_CHAIN_ID" ]] ||
+            die "the Fuji C-Chain endpoint must report chain ID $FUJI_C_CHAIN_ID; it reports $got"
+        return
+    fi
     got=$(rpc "$(base_uri "$1")/ext/info" info.getNetworkID | jq -r .networkID)
     [[ $got == "$NETWORK_ID" ]] || die "the setup scripts require network $NETWORK_ID; $1 reports $got"
 }
@@ -349,14 +361,20 @@ c_chain_ws() {
 # The genesis of a local network embeds its start time, so it differs between
 # deployments. Fuji's genesis never changes, so a Fuji deployment adds the node
 # ID of its own Fuji node (FUJI_NODE_URI), whose key each deployment generates.
+# A Fuji deployment reads both from that node: the C-Chain endpoint may serve
+# only the EVM API.
 deployment_identity() {
     local uri block node
+    network_only "$1"
     uri=$(base_uri "$1")
-    network_only "$uri"
+    if on_fuji; then
+        uri=${FUJI_NODE_URI:?the tools service of a Fuji deployment sets FUJI_NODE_URI}
+        network_only "$uri"
+    fi
     block=$(rpc "$uri/ext/bc/P" platform.getBlockByHeight '{"height":"0","encoding":"hex"}' | jq -r .block)
     [[ -n $block && $block != null ]] || die "missing P-Chain genesis block at $uri"
     if on_fuji; then
-        node=$(rpc "${FUJI_NODE_URI:?the tools service of a Fuji deployment sets FUJI_NODE_URI}/ext/info" info.getNodeID '{}' | jq -r .nodeID)
+        node=$(rpc "$uri/ext/info" info.getNodeID '{}' | jq -r .nodeID)
         [[ $node == NodeID-* ]] || die "missing node ID at $FUJI_NODE_URI"
         echo "$TOOLS_INSTANCE:$(sha256_hex "$block"):$node"
     else
@@ -455,8 +473,14 @@ pchain_step() {
 
 # ── EVM transactions (cast) ─────────────────────────────────────────────────
 
-# chain_rpc_blockchain URL prints the blockchain ID in an Avalanche chain URL.
+# chain_rpc_blockchain URL prints the blockchain ID in an Avalanche chain URL,
+# or C for the Fuji C-Chain endpoint of a Fuji deployment, whose URL need not
+# name the chain.
 chain_rpc_blockchain() {
+    if on_fuji && [[ $1 == "${C_CHAIN_RPC_URL:-}" ]]; then
+        echo C
+        return
+    fi
     local rest=${1#*/ext/bc/}
     echo "${rest%%/*}"
 }

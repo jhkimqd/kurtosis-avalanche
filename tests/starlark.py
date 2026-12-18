@@ -147,6 +147,13 @@ class FakePlan:
     def wait(self, **kwargs):
         self._call("wait", kwargs)
 
+    def print(self, message):
+        self._call("print", {"message": message})
+
+    def printed(self):
+        """Returns every message of `plan.print`, in order."""
+        return [kwargs["message"] for name, kwargs in self.calls if name == "print"]
+
     def exec(self, **kwargs):
         self._call("exec", kwargs)
         # An extracted value becomes "<name>" so that tests can follow it.

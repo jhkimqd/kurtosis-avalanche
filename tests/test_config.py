@@ -444,11 +444,14 @@ if __name__ == "__main__":
 
 # A key of the right form. It is not funded anywhere.
 FUJI_KEY = "0x" + "ab" * 32
+# Endpoints of a test provider; no test calls them.
+FUJI_ENDPOINTS = {"c_chain_rpc_url": "https://fuji.provider.example/v1/KEY",
+                  "c_chain_ws_url": "wss://fuji.provider.example/ws/KEY"}
 
 
 class FujiArgumentsTest(unittest.TestCase):
     def fuji(self, **sections):
-        args = {"network": "fuji", "fuji": {"private_key": FUJI_KEY}, "l1": {"validator_management": "poa"}}
+        args = {"network": "fuji", "fuji": dict(FUJI_ENDPOINTS, private_key=FUJI_KEY), "l1": {"validator_management": "poa"}}
         for key, value in sections.items():
             args[key] = dict(args.get(key, {}), **value) if isinstance(value, dict) else value
         return args
@@ -485,6 +488,7 @@ class FujiArgumentsTest(unittest.TestCase):
             {"validator_balance": 11},
             {"validator_balance": "0.1"},
             {"c_chain_rpc_url": "api.avax-test.network"},
+            {"c_chain_rpc_url": 5},
             {"c_chain_ws_url": "https://api.avax-test.network/ext/bc/C/ws"},
             {"funded": True},
         ):
@@ -493,6 +497,26 @@ class FujiArgumentsTest(unittest.TestCase):
         # A local network checks the form of the Fuji arguments too.
         with self.assertRaises(starlark.Fail):
             parse({"fuji": {"private_key": "0x12"}})
+
+    def test_fuji_needs_both_c_chain_endpoints(self):
+        # The package never falls back to a public endpoint.
+        self.assertEqual(input_parser.DEFAULT_FUJI_ARGS["c_chain_rpc_url"], "")
+        self.assertEqual(input_parser.DEFAULT_FUJI_ARGS["c_chain_ws_url"], "")
+        for key in FUJI_ENDPOINTS:
+            with self.subTest(key=key), self.assertRaises(starlark.Fail) as error:
+                parse(self.fuji(fuji={key: ""}))
+            self.assertIn("fuji." + key, str(error.exception))
+        args = parse(self.fuji())
+        self.assertEqual({key: args["fuji"][key] for key in FUJI_ENDPOINTS}, FUJI_ENDPOINTS)
+        # A local network needs no Fuji endpoint.
+        self.assertEqual(parse({})["fuji"]["c_chain_rpc_url"], "")
+
+    def test_no_public_endpoint_in_the_package(self):
+        for path in ("src", "static_files/scripts", "main.star", "nightly.star"):
+            files = [ROOT / path] if path.endswith(".star") else sorted((ROOT / path).rglob("*.*"))
+            for file in files:
+                with self.subTest(file=str(file.relative_to(ROOT))):
+                    self.assertNotIn("avax-test.network/ext", file.read_text())
 
     def test_an_error_never_repeats_the_key(self):
         key = "0x" + "ab" * 31 + "zz"

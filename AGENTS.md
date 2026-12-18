@@ -168,6 +168,7 @@ These follow kurtosis-pos (`src/config/`, launcher contract) and kurtosis-cdk (`
 - Write a new ADR when a change adds a service, an argument group, a trust boundary, or a dependency, or when it reverses an earlier decision. Copy `docs/adr/template.md`. Never edit the decision of an accepted ADR; add a new ADR that supersedes it.
 - Use Conventional Commits: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, with an optional scope such as `feat(l1):`. One logical change per commit, with its tests and documentation.
 - Do not commit `.build/`, `artifacts/`, or a downloaded `deployment-state`. The state holds every node key.
+- Never call a Fuji or Mainnet endpoint from a test, a CI job, or a check helper. A public network is used only by the transactions of a deployment; tests stub the endpoint (`tests/test_scripts.py`) or compare URLs as strings.
 
 ## Out of scope
 
