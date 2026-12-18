@@ -270,6 +270,13 @@ func xsvmSmoke(ctx context.Context, chainID string, count int, urls []string) er
 	for i, u := range urls {
 		clients[i] = api.NewClient(u, chainID)
 	}
+	// A node registers the chain's API only once it has created the chain,
+	// which can be after the package's last step; wait until each answers.
+	for i, c := range clients {
+		if e := waitServing(ctx, c); e != nil {
+			return fmt.Errorf("%s does not serve the chain: %w", urls[i], e)
+		}
+	}
 	key := genesis.EWOQKey
 	for n := 0; n < count; n++ {
 		nonce, e := clients[0].Nonce(ctx, key.Address())
@@ -293,6 +300,23 @@ func xsvmSmoke(ctx context.Context, chainID string, count int, urls []string) er
 		fmt.Fprintf(os.Stderr, "xsvm-smoke: transfer %d (nonce %d) accepted on %d nodes\n", n+1, nonce, len(urls))
 	}
 	return xsvmAgree(ctx, clients, urls)
+}
+
+// waitServing polls xsvm.lastAccepted until it answers, for at most 3 minutes.
+func waitServing(ctx context.Context, c *api.Client) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	for {
+		_, _, e := c.LastAccepted(ctx)
+		if e == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("last error %v: %w", e, ctx.Err())
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
 }
 
 func waitNonce(ctx context.Context, c *api.Client, addr ids.ShortID, want uint64) error {
