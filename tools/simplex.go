@@ -268,7 +268,9 @@ func xsvmSmoke(ctx context.Context, chainID string, count int, urls []string) er
 	}
 	clients := make([]*api.Client, len(urls))
 	for i, u := range urls {
-		clients[i] = api.NewClient(u, chainID)
+		// The URLs are the chain's endpoints (the manifest's rpc_urls);
+		// api.NewClient appends /ext/bc/<chain> to the node's base URL.
+		clients[i] = api.NewClient(xsvmNodeBase(u, chainID), chainID)
 	}
 	// A node registers the chain's API only once it has created the chain,
 	// which can be after the package's last step; wait until each answers.
@@ -300,6 +302,13 @@ func xsvmSmoke(ctx context.Context, chainID string, count int, urls []string) er
 		fmt.Fprintf(os.Stderr, "xsvm-smoke: transfer %d (nonce %d) accepted on %d nodes\n", n+1, nonce, len(urls))
 	}
 	return xsvmAgree(ctx, clients, urls)
+}
+
+// xsvmNodeBase returns the node's base URL of a chain endpoint URL
+// (http://node:9650/ext/bc/<chain> -> http://node:9650); a base URL is
+// returned unchanged.
+func xsvmNodeBase(u, chainID string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(u, "/"), "/ext/bc/"+chainID)
 }
 
 // waitServing polls xsvm.lastAccepted until it answers, for at most 3 minutes.

@@ -147,3 +147,15 @@ func TestXSVMGenesis(t *testing.T) {
 		t.Fatalf("%+v %v", g, err)
 	}
 }
+
+func TestXSVMNodeBase(t *testing.T) {
+	for in, want := range map[string]string{
+		"http://l1-0-validator-0:9650/ext/bc/abc":  "http://l1-0-validator-0:9650",
+		"http://l1-0-validator-0:9650/ext/bc/abc/": "http://l1-0-validator-0:9650",
+		"http://l1-0-validator-0:9650":             "http://l1-0-validator-0:9650",
+	} {
+		if got := xsvmNodeBase(in, "abc"); got != want {
+			t.Errorf("%s: %s, want %s", in, got, want)
+		}
+	}
+}
