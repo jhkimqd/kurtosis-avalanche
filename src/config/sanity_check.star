@@ -74,7 +74,7 @@ PRIMARY_NETWORK_RANGES = {"validator_count": (2, 100)}
 L1_RANGES = {
     "count": (1, 100),
     "validator_count": (1, 100),
-    "rpc_count": (1, 100),
+    "rpc_count": (0, 100),
     "chain_id": (1, 2147483547),
 }
 
@@ -154,6 +154,66 @@ def check(args):
         fail("l1.subnet_config.validatorOnly is not supported; it must stay false")
 
     _check_genesis(l1["genesis"], args["bridge"])
+    _check_vm_and_consensus(args)
+
+
+def _check_vm_and_consensus(args):
+    l1 = args["l1"]
+    if l1["vm"] not in ["subnet-evm", "xsvm"]:
+        fail("l1.vm must be one of [subnet-evm, xsvm]")
+    if l1["consensus"] not in ["snowman", "simplex"]:
+        fail("l1.consensus must be one of [snowman, simplex]")
+    # Subnet-EVM serves the package's RPC checks; an XSVM L1 is checked through
+    # its validators.
+    if l1["vm"] == "subnet-evm" and l1["rpc_count"] < 1:
+        fail("l1.rpc_count must be at least 1 for a Subnet-EVM L1")
+    if l1["vm"] == "xsvm":
+        if args["bridge"]:
+            fail("bridge needs a Subnet-EVM L1: set bridge to false with l1.vm xsvm")
+        if l1["validator_management"] != constants.VALIDATOR_MANAGEMENT.poa:
+            fail(
+                "l1.vm xsvm has no ValidatorManager: l1.validator_management must be poa"
+            )
+        if l1["count"] != 1:
+            fail("l1.vm xsvm supports one L1")
+    if "simplexParameters" in l1["subnet_config"] and l1["consensus"] != "simplex":
+        fail("l1.subnet_config.simplexParameters needs l1.consensus simplex")
+    if l1["consensus"] == "simplex":
+        if l1["count"] != 1:
+            fail("l1.consensus simplex supports one L1")
+        params = l1["subnet_config"].get("simplexParameters", {})
+        _check_mapping(params, "l1.subnet_config.simplexParameters")
+        if "initialValidators" in params:
+            fail(
+                "l1.subnet_config.simplexParameters.initialValidators is managed by the package"
+            )
+    groups = l1["simplex_groups"]
+    if type(groups) != "list":
+        fail("l1.simplex_groups must be a list of lists of validator numbers")
+    if groups:
+        if l1["consensus"] != "simplex":
+            fail("l1.simplex_groups needs l1.consensus simplex")
+        seen = []
+        for group in groups:
+            if type(group) != "list" or not group:
+                fail(
+                    "l1.simplex_groups must be a list of nonempty lists of validator numbers"
+                )
+            for number in group:
+                if (
+                    type(number) != "int"
+                    or number < 0
+                    or number >= l1["validator_count"]
+                    or number in seen
+                ):
+                    fail(
+                        "l1.simplex_groups: each validator number in [0, {}) appears exactly once".format(
+                            l1["validator_count"]
+                        )
+                    )
+                seen.append(number)
+        if len(seen) != l1["validator_count"]:
+            fail("l1.simplex_groups must name every validator exactly once")
 
 
 def _check_ranges(args, ranges, label):

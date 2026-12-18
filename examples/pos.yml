@@ -118,6 +118,14 @@ l1:
   chain_config: {}
   # AvalancheGo flags of the L1 validators and RPC nodes: docs/config/node.yml.
   node_config: {}
+  # The L1's VM: subnet-evm, or xsvm (no EVM, no bridge, PoA only).
+  vm: subnet-evm
+  # snowman, or simplex (experimental: needs images built from a branch that
+  # runs Simplex chains; initialValidators is written by the package).
+  consensus: snowman
+  # Simplex only, to test a test harness: split the validators into groups
+  # that each finalize their own chain. Empty: one group.
+  simplex_groups: []
 
 # ── All nodes ────────────────────────────────────────────────────────────────
 # AvalancheGo flags of every node. A `node_config` inside `primary_network` or

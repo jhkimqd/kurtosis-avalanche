@@ -42,6 +42,22 @@ DEFAULT_L1_ARGS = {
     "chain_config": {},
     # AvalancheGo flags of the L1 validators and RPC nodes.
     "node_config": {},
+    # The L1's VM: "subnet-evm", or "xsvm" (vms/example/xsvm, the VM of
+    # upstream's Simplex e2e test). An XSVM L1 has no ValidatorManager, no
+    # bridge, and no EVM: `chain_id`, `genesis` and `chain_config` do not
+    # apply, and `validator_management` must be "poa". The L1 image
+    # (`images.subnet_evm`) must carry the XSVM plugin under XSVM's VM ID.
+    "vm": "subnet-evm",
+    # The L1's consensus: "snowman", or "simplex" (experimental: no
+    # AvalancheGo release creates a Simplex chain; the images must come from a
+    # branch that does). The package writes
+    # `subnet_config.simplexParameters.initialValidators` from the generated
+    # validator keys; other `simplexParameters` come from `subnet_config`.
+    "consensus": "snowman",
+    # Simplex only, for testing the test harness: split the validators into
+    # groups (lists of validator numbers) that each run Simplex with only their
+    # group as initialValidators, so the L1 forks on purpose. Empty: one group.
+    "simplex_groups": [],
 }
 
 DEFAULT_ARGS = {

@@ -47,6 +47,30 @@ class ValidationTest(unittest.TestCase):
         with self.subTest(args=args), self.assertRaises(starlark.Fail):
             parse(args)
 
+    def test_vm_and_consensus(self):
+        base = {"validator_management": "poa", "vm": "xsvm", "consensus": "simplex", "validator_count": 4, "rpc_count": 0}
+        args = {"l1": base, "bridge": False}
+        parse(args)
+        parse({"l1": dict(base, simplex_groups=[[0, 1], [2, 3]]), "bridge": False})
+        for l1, bridge in (
+            ({"vm": "evm"}, False),
+            ({"consensus": "snowball"}, False),
+            ({}, True),  # The bridge needs Subnet-EVM.
+            ({"validator_management": "native-pos"}, False),
+            ({"vm": "subnet-evm"}, False),  # rpc_count 0 needs XSVM.
+            ({"consensus": "snowman", "simplex_groups": [[0, 1, 2, 3]]}, False),
+            ({"subnet_config": {"simplexParameters": {"initialValidators": []}}}, False),
+            ({"simplex_groups": [[0, 1], [2]]}, False),  # Not every validator.
+            ({"simplex_groups": [[0, 1], [1, 2, 3]]}, False),  # Twice.
+            ({"simplex_groups": [[0, 1], [2, 4]]}, False),  # Out of range.
+            ({"simplex_groups": [[0, 1, 2, 3], []]}, False),
+            ({"simplex_groups": "0,1;2,3"}, False),
+        ):
+            self.assert_rejected({"l1": dict(base, **l1), "bridge": bridge})
+        self.assert_rejected(
+            {"l1": {"subnet_config": {"simplexParameters": {}}}, "bridge": False}
+        )
+
     def test_unknown_arguments(self):
         for args in (
             {"network": "mainnet"},

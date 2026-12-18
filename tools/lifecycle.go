@@ -418,3 +418,8 @@ func mergeJSON(dst, src map[string]any) {
 		}
 	}
 }
+
+// txsUnsigned names the P-Chain unsigned transaction type for files that
+// build transactions through issue without importing its package (whose path
+// differs across AvalancheGo versions).
+type txsUnsigned = txs.UnsignedTx

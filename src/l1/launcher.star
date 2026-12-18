@@ -50,45 +50,109 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
         for i in range(bootstrap_validator_count(validator_count) if is_pos else 0)
     ]
 
+    is_xsvm = l1_args["vm"] == "xsvm"
+    is_simplex = l1_args["consensus"] == "simplex"
+
     # 1. Create the subnet and the blockchain. The blockchain ID is the hash
     #    of the transaction, so it is known only now.
-    tools.run(
-        plan,
-        "Creating the subnet and blockchain of {} on the P-Chain".format(name),
-        [
-            "lab",
-            "create",
-            primary.rpc_url,
-            state_path,
-            tools.STATIC_FILES_PATH + "/l1-genesis.json",
-            str(evm_chain_id),
-            json.encode(l1_args["genesis"]),
-            json.encode(args["bridge"]),
-            json.encode(l1_args["chain_config"]),
-            json.encode(l1_args["subnet_config"]),
-        ],
-    )
+    if is_xsvm:
+        tools.run(
+            plan,
+            "Creating the subnet and XSVM blockchain of {} on the P-Chain".format(name),
+            [
+                "lab",
+                "create-xsvm",
+                primary.rpc_url,
+                state_path,
+                json.encode(l1_args["chain_config"]),
+                json.encode(l1_args["subnet_config"]),
+            ],
+        )
+    else:
+        tools.run(
+            plan,
+            "Creating the subnet and blockchain of {} on the P-Chain".format(name),
+            [
+                "lab",
+                "create",
+                primary.rpc_url,
+                state_path,
+                tools.STATIC_FILES_PATH + "/l1-genesis.json",
+                str(evm_chain_id),
+                json.encode(l1_args["genesis"]),
+                json.encode(args["bridge"]),
+                json.encode(l1_args["chain_config"]),
+                json.encode(l1_args["subnet_config"]),
+            ],
+        )
     ids = tools.read_json(
         plan,
         state_path + "/chain.json",
         {"subnet_id": ".subnet_id", "blockchain_id": ".blockchain_id"},
     )
-    l1 = struct(
-        subnet_id=ids["subnet_id"],
-        blockchain_id=ids["blockchain_id"],
-        # AvalancheGo finds the chain config and the subnet config by ID. Only
-        # `lab create` knows the IDs, so it wrote the files with their names.
-        config_artifact=plan.store_service_files(
-            name=name + "-config",
-            service_name=tools.SERVICE_NAME,
-            src=state_path + "/config",
-        ),
-    )
+
+    # Simplex: the subnet config names every validator's node ID and BLS key
+    # (simplexParameters.initialValidators), which only `lab` knows. A split
+    # (simplex_groups) gets one config tree per group.
+    groups = l1_args["simplex_groups"] or [list(range(validator_count))]
+    if is_simplex:
+        tools.run(
+            plan,
+            "Writing the Simplex validators of {}".format(name),
+            [
+                "lab",
+                "simplex-config",
+                state_path,
+                tools.NETWORK_PATH,
+                ";".join(
+                    [
+                        ",".join([str(validator_indexes[number]) for number in group])
+                        for group in groups
+                    ]
+                ),
+            ],
+        )
+    split = is_simplex and len(groups) > 1
+    # AvalancheGo finds the chain config and the subnet config by ID. Only
+    # `lab create` knows the IDs, so it wrote the files with their names.
+    if split:
+        config_artifacts = [
+            plan.store_service_files(
+                name="{}-config-g{}".format(name, k),
+                service_name=tools.SERVICE_NAME,
+                src="{}/config-g{}".format(state_path, k),
+            )
+            for k in range(len(groups))
+        ]
+    else:
+        config_artifacts = [
+            plan.store_service_files(
+                name=name + "-config",
+                service_name=tools.SERVICE_NAME,
+                src=state_path + "/config",
+            )
+        ]
+    group_of = {}
+    for k, group in enumerate(groups):
+        for number in group:
+            group_of[number] = k
+
+    def l1_for(k):
+        return struct(
+            subnet_id=ids["subnet_id"],
+            blockchain_id=ids["blockchain_id"],
+            config_artifact=config_artifacts[k],
+        )
+
+    l1 = l1_for(0)
 
     # 2. Start the first validators and the RPC nodes. A PoA L1 starts with its
     #    permanent validators. A PoS L1 starts with temporary bootstrap
     #    validators, because a validator named at conversion holds no stake.
     def launch_node(role, number, index):
+        node_l1 = l1
+        if split and role == constants.NODE_ROLE.validator:
+            node_l1 = l1_for(group_of[number])
         return node_launcher.launch(
             plan,
             args,
@@ -97,7 +161,7 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
             role=role,
             index=index,
             bootstrap_peer=primary.bootstrap_peer,
-            l1=l1,
+            l1=node_l1,
         )
 
     if is_pos:
@@ -116,6 +180,28 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
         launch_node(constants.NODE_ROLE.rpc, number, index)
         for number, index in enumerate(rpc_indexes)
     ]
+    if is_xsvm:
+        # XSVM serves its JSON-RPC API at the chain's root. Every validator is
+        # listed: XSVM does not gossip transactions, so a client sends each one
+        # to every node.
+        rpc_urls = [
+            "{}/ext/bc/{}".format(node.rpc_url, l1.blockchain_id)
+            for node in initial_nodes + rpc_nodes
+        ]
+        return _launch_xsvm_rest(
+            plan,
+            args,
+            name,
+            l1,
+            state_path,
+            primary,
+            initial_nodes,
+            initial_indexes,
+            initial_weight,
+            rpc_urls,
+            groups,
+            is_simplex,
+        )
     rpc_urls = [
         "{}/ext/bc/{}/rpc".format(node.rpc_url, l1.blockchain_id) for node in rpc_nodes
     ]
@@ -231,6 +317,72 @@ def launch(plan, args, network, primary, l1_index, first_node_index):
     return struct(manifest=manifest)
 
 
+def _launch_xsvm_rest(
+    plan,
+    args,
+    name,
+    l1,
+    state_path,
+    primary,
+    initial_nodes,
+    initial_indexes,
+    initial_weight,
+    rpc_urls,
+    groups,
+    is_simplex,
+):
+    """Converts an XSVM subnet to an L1 and checks that it builds blocks.
+
+    The conversion is a P-Chain transaction only: it registers the validators
+    on the P-Chain, which is what makes the L1 nodes connect to each other.
+    There is no ValidatorManager to deploy (no EVM), so the L1's validator set
+    stays the one named here. The check sends transfers to every validator
+    and requires that all of them accept each one at the same blocks; for a
+    deliberate split (simplex_groups) each group is checked on its own, since
+    the groups fork by design.
+    """
+    tools.run(
+        plan,
+        "Converting {} to an L1 with {} validators".format(name, len(initial_indexes)),
+        [
+            "lab",
+            "convert",
+            primary.rpc_url,
+            state_path,
+            "self",
+            constants.VALIDATOR_MANAGER_ADDRESS,
+            tools.NETWORK_PATH,
+            str(initial_weight),
+        ]
+        + [str(index) for index in initial_indexes],
+    )
+    for group in groups:
+        tools.run(
+            plan,
+            "Sending {} XSVM transfers on {} (validators {})".format(
+                constants.SMOKE_TRANSACTION_COUNT, name, group
+            ),
+            [
+                "lab",
+                "xsvm-smoke",
+                l1.blockchain_id,
+                str(constants.SMOKE_TRANSACTION_COUNT),
+            ]
+            + [rpc_urls[number] for number in group],
+        )
+    manifest = {
+        "name": name,
+        "subnet_id": l1.subnet_id,
+        "blockchain_id": l1.blockchain_id,
+        "vm": "xsvm",
+        "consensus": "simplex" if is_simplex else "snowman",
+        "simplex_groups": groups if is_simplex else [],
+        "rpc_urls": rpc_urls,
+        "validator_management": constants.VALIDATOR_MANAGEMENT.poa,
+    }
+    return struct(manifest=manifest)
+
+
 def generate_name(l1_index):
     """Returns the name of an L1, which also starts the names of its services."""
     return "l1-{}".format(l1_index)
@@ -265,12 +417,14 @@ def planned(args, l1_index):
         ]
 
     is_pos = l1_args["validator_management"] != constants.VALIDATOR_MANAGEMENT.poa
-    metrics_targets = [
-        struct(
-            job=constants.METRICS_JOB.signature_aggregator,
-            address=signature_aggregator.metrics_address(name),
+    metrics_targets = []
+    if l1_args["vm"] != "xsvm":
+        metrics_targets.append(
+            struct(
+                job=constants.METRICS_JOB.signature_aggregator,
+                address=signature_aggregator.metrics_address(name),
+            )
         )
-    ]
     if args["bridge"]:
         metrics_targets.append(
             struct(

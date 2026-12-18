@@ -108,6 +108,7 @@ Pass your YAML file with `--args-file`. Without one, the package uses the defaul
 | `l1.validator_management` | `poa`, `native-pos` (stake the L1's native token), or `erc20-pos` (stake an ERC-20 token). |
 | `l1.validator_count`, `l1.rpc_count` | Validators and non-validating RPC nodes per L1. |
 | `l1.chain_id` | EVM chain ID of the first L1; each subsequent L1 increments it by one. |
+| `l1.vm`, `l1.consensus`, `l1.simplex_groups` | Experimental, for consensus testing: an XSVM L1 (`vm: xsvm`; PoA, no bridge, no EVM) and Simplex consensus (`consensus: simplex`; needs images built from a branch that runs Simplex chains). See [ADR 0014](docs/adr/0014-xsvm-and-simplex-l1s.md). |
 | `bridge` | Deploy a token bridge between the C-Chain and each L1. |
 | `metrics` | Collect metrics: Alloy scrapes every node, relayer, and signature aggregator; Prometheus stores the samples. |
 | `logs` | Collect logs: every node writes its log files to a shared volume; Alloy reads them and Loki stores the lines. |

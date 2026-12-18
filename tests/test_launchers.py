@@ -198,6 +198,87 @@ class DeploymentTest(unittest.TestCase):
         self.assertEqual(manifest["observability"], {})
         self.assertFalse([name for name, _ in plan.calls if name == "remove_service"])
 
+    def xsvm_args(self, **l1):
+        args = {
+            "primary_network": {"validator_count": 2},
+            "l1": dict(
+                {
+                    "vm": "xsvm",
+                    "consensus": "simplex",
+                    "validator_management": "poa",
+                    "validator_count": 4,
+                    "rpc_count": 0,
+                    "subnet_config": {
+                        "simplexParameters": {"maxNetworkDelay": 2000000000}
+                    },
+                },
+                **l1
+            ),
+            "bridge": False,
+            "metrics": False,
+            "logs": False,
+            "dashboards": False,
+        }
+        return args
+
+    def test_xsvm_simplex(self):
+        plan, manifest, commands = self.run_package(self.xsvm_args())
+        # No Subnet-EVM steps: no aggregator, ValidatorManager, bridge or EVM RPC.
+        self.assertEqual(
+            list(plan.services()),
+            ["tools", "primary-0", "primary-1"]
+            + ["l1-0-validator-{}".format(i) for i in range(4)],
+        )
+        self.assertEqual(
+            [command[1] for command in commands],
+            ["prepare", "create-xsvm", "simplex-config", "convert", "xsvm-smoke"],
+        )
+        create = self.by_name(commands, "create-xsvm")[0]
+        self.assertEqual(
+            json.loads(create[5]), {"simplexParameters": {"maxNetworkDelay": 2000000000}}
+        )
+        # Node indexes in network.json: the primary validators come first.
+        self.assertEqual(self.by_name(commands, "simplex-config")[0][2:], ["/state/l1-0", "/state/network", "2,3,4,5"])
+        convert = self.by_name(commands, "convert")[0]
+        # The conversion stays: it registers the validators on the P-Chain,
+        # which is what makes the L1 nodes connect to each other.
+        self.assertEqual(
+            convert[4:],
+            ["self", constants.VALIDATOR_MANAGER_ADDRESS, "/state/network", str(constants.POA_VALIDATOR_WEIGHT), "2", "3", "4", "5"],
+        )
+        smoke = self.by_name(commands, "xsvm-smoke")[0]
+        self.assertEqual(smoke[2:4], ["<blockchain_id>", str(constants.SMOKE_TRANSACTION_COUNT)])
+        self.assertEqual(
+            smoke[4:],
+            ["http://l1-0-validator-{}:9650/ext/bc/<blockchain_id>".format(i) for i in range(4)],
+        )
+        for i in range(4):
+            self.assertEqual(plan.services()["l1-0-validator-{}".format(i)].files["/l1"], "l1-0-config")
+        l1 = manifest["l1s"][0]
+        self.assertEqual((l1["vm"], l1["consensus"], l1["simplex_groups"]), ("xsvm", "simplex", [[0, 1, 2, 3]]))
+        self.assertEqual(l1["rpc_urls"], smoke[4:])
+        self.assertNotIn("evm_chain_id", l1)
+
+    def test_simplex_split_gives_each_group_its_own_config(self):
+        plan, manifest, commands = self.run_package(self.xsvm_args(simplex_groups=[[0, 1], [2, 3]]))
+        self.assertEqual(self.by_name(commands, "simplex-config")[0][4], "2,3;4,5")
+        files = {i: plan.services()["l1-0-validator-{}".format(i)].files["/l1"] for i in range(4)}
+        self.assertEqual(files, {0: "l1-0-config-g0", 1: "l1-0-config-g0", 2: "l1-0-config-g1", 3: "l1-0-config-g1"})
+        # The groups fork by design: each is checked on its own.
+        self.assertEqual(
+            [command[4:] for command in self.by_name(commands, "xsvm-smoke")],
+            [
+                ["http://l1-0-validator-{}:9650/ext/bc/<blockchain_id>".format(i) for i in group]
+                for group in ([0, 1], [2, 3])
+            ],
+        )
+
+    def test_xsvm_snowman_writes_no_simplex_config(self):
+        args = self.xsvm_args(consensus="snowman", subnet_config={})
+        plan, manifest, commands = self.run_package(args)
+        self.assertEqual(self.by_name(commands, "simplex-config"), [])
+        self.assertEqual(manifest["l1s"][0]["consensus"], "snowman")
+
     def test_pos_defaults(self):
         plan, manifest, commands = self.run_package({})
         services = list(plan.services())

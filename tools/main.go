@@ -164,6 +164,29 @@ func main() {
 					err = create(ctx, os.Args[2], os.Args[3], os.Args[4], os.Args[5], os.Args[6], bridge, os.Args[8], os.Args[9])
 				}
 			}
+		case "create-xsvm":
+			if len(os.Args) != 6 {
+				err = fmt.Errorf("create-xsvm requires URI, state directory, chain config and subnet config")
+			} else {
+				err = createXSVM(ctx, os.Args[2], os.Args[3], os.Args[4], os.Args[5])
+			}
+		case "simplex-config":
+			if len(os.Args) != 5 {
+				err = fmt.Errorf("simplex-config requires state directory, network directory and validator groups (0,1,2,3 or 0,1;2,3)")
+			} else {
+				err = simplexConfig(os.Args[2], os.Args[3], os.Args[4])
+			}
+		case "xsvm-smoke":
+			if len(os.Args) < 5 {
+				err = fmt.Errorf("xsvm-smoke requires blockchain ID, transfer count and node URLs")
+			} else {
+				n, e := strconv.Atoi(os.Args[3])
+				if e != nil {
+					err = e
+				} else {
+					err = xsvmSmoke(ctx, os.Args[2], n, os.Args[4:])
+				}
+			}
 		case "convert":
 			if len(os.Args) < 9 {
 				err = fmt.Errorf("convert requires URI, state directory, manager chain, address, fixture directory, validator weight, node indexes")
