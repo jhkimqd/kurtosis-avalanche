@@ -40,8 +40,21 @@ The **version watch** workflow runs daily at 06:43 UTC, on manual dispatch, and 
 
 GitHub runs [scheduled workflows from the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Merge the workflows there to activate their daily schedules.
 
-A newer stable release fails the job (ADR 0021). Each one produces an error annotation, a line in the job summary, and a line in the `version-watch` artifact. An API failure also fails the job and marks the affected component as unavailable. Missing or malformed pins fail the job with an error report. The watch never edits pins: review the release notes, bump the pin as "Where to make a change" in `AGENTS.md` describes, and run both examples live. A release is a prompt for that review, not proof that a newer image can replace the pinned one. GitHub Actions updates are proposed separately by Dependabot.
+A newer stable release fails the job (ADR 0021). Each one produces an error annotation, a line in the job summary, and a line in the `version-watch` artifact. An API failure also fails the job and marks the affected component as unavailable. Missing or malformed pins fail the job with an error report. A release is a prompt for a review, not proof that a newer image can replace the pinned one. GitHub Actions updates are proposed separately by Dependabot.
 
 Run the same report locally with `python3 helpers/watch-versions.py`; it exits with status 1 while an update is available. An optional `GITHUB_TOKEN` raises the public API rate limit.
+
+### Bump pull request
+
+When the watch fails on its schedule or on manual dispatch, its `bump` job proposes the bumps (ADR 0024). `helpers/bump-versions.py` makes one commit for each outdated pin: the version, the digest or checksums, and the documents that name the version. For AvalancheGo it also regenerates `docs/config/`. `helpers/open-bump-pr.sh` then pushes the branch `version-watch/main` and opens or updates one pull request.
+
+- GitHub holds back the workflows of a pull request that `GITHUB_TOKEN` opened. Select "Approve workflows to run" on the pull request to start **package checks** and **functionality tests**.
+- The pull request lists what the script could not do, such as an image that is not published yet, or options that disappeared from `docs/config/`. Finish that work on the branch, and work through the checklist in the pull request before you merge it.
+- After someone else commits to the branch, the job stops replacing it. It fails when the set of bumps changes, or when a step that failed before now works, until the pull request is merged or closed and the branch is deleted.
+- Close the pull request without a merge to decline its bumps. The job proposes them again only when the set of bumps changes. The watch itself stays red.
+- To rebuild an open pull request after `main` moved on, delete the `version-watch` comment at the end of its description, then dispatch the workflow.
+- The job needs the repository setting "Allow GitHub Actions to create and approve pull requests" (Settings, Actions, General).
+
+Make the same bumps in your checkout with `python3 helpers/bump-versions.py`. It needs Docker, and commits nothing without `--commit`.
 
 The workflow structure follows the deployment, monitoring, and artifact collection patterns in [kurtosis-cdk](https://github.com/0xPolygon/kurtosis-cdk/tree/main/.github) and [kurtosis-pos](https://github.com/0xPolygon/kurtosis-pos/tree/main/.github).

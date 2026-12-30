@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail when a pinned dependency has a newer stable upstream release.
 
-The script never changes a pin. It writes a Markdown report and exits with
-status 1 when a newer stable release exists or a check cannot run.
+The script never changes a pin; helpers/bump-versions.py does. It writes a
+Markdown report and exits with status 1 when a newer stable release exists or
+a check cannot run.
 """
 
 import argparse

@@ -24,10 +24,11 @@ kurtosis lint -c .                            # check the docstrings
 python3 -m unittest discover -s tests         # unit tests (seconds)
 bash helpers/check-package.sh                 # lint, then plan every arguments file (starts no node)
 bash helpers/check-alloy.sh                   # load the Alloy pipelines in the pinned Alloy
-shellcheck -x -P static_files/scripts static_files/scripts/*.sh   # lint the setup scripts
+shellcheck -x -P static_files/scripts static_files/scripts/*.sh helpers/open-bump-pr.sh   # lint the scripts, as CI does
 bash helpers/build.sh                         # build the tools image (released tools only)
 python3 helpers/gen-config-reference.py       # regenerate node.yml, l1-chain.yml, c-chain.yml
 python3 helpers/gen-dashboards.py             # regenerate the Grafana dashboards
+python3 helpers/bump-versions.py              # bump every pin that is behind a stable release
 kurtosis run --enclave <new-enclave> . --args-file examples/poa.yml   # live run
 bash helpers/endpoints.sh <enclave>           # its addresses on this machine
 bash helpers/check-devnet.sh <enclave>        # check a running devnet from the outside
@@ -69,7 +70,7 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | `docs/explorer.md` | The block explorers: addresses, node changes, the P-Chain and X-Chain APIs, and limits. |
 | `docs/fuji.md` | `network: fuji`: the L1s on Fuji, the funded key, costs, and cleanup. |
 | `docs/adr/` | Architecture decision records. |
-| `helpers/` | Tools that run on your machine and in CI, never in the enclave: `endpoints.sh` (print the addresses of a running devnet), `check-devnet.sh` (check a running devnet), `check-observability.sh` (check its observability stack), `check-package.sh` (lint and plan), `check-alloy.sh` (load the Alloy pipelines), `build.sh`, `check-contracts.sh`, `export-contracts.py` (runs in the contract build), `gen-config-reference.py`, `gen-dashboards.py`, `watch-versions.py` (fail while a pin is behind an upstream release). The setup scripts that run in the tools service live in `static_files/scripts/`. |
+| `helpers/` | Tools that run on your machine and in CI, never in the enclave: `endpoints.sh` (print the addresses of a running devnet), `check-devnet.sh` (check a running devnet), `check-observability.sh` (check its observability stack), `check-package.sh` (lint and plan), `check-alloy.sh` (load the Alloy pipelines), `build.sh`, `check-contracts.sh`, `export-contracts.py` (runs in the contract build), `gen-config-reference.py`, `gen-dashboards.py`, `watch-versions.py` (fail while a pin is behind an upstream release), `bump-versions.py` (bump every such pin), `open-bump-pr.sh` (propose the bumps in a pull request; runs in CI only). The setup scripts that run in the tools service live in `static_files/scripts/`. |
 | `tests/` | Python unit tests. `tests/starlark.py` loads the Starlark modules in Python. |
 
 ## Where to make a change
@@ -89,6 +90,7 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | Bump an explorer image (`blockscout`, `blockscout_frontend`, `postgres`, `nginx`) | `IMAGES` in `constants.star` (digest of the multi-platform index) → the version in `README.md`, `examples/pos.yml`, and `docs/explorer.md` → live run → `bash helpers/check-devnet.sh <enclave>` |
 | Bump an observability image | `IMAGES` in `constants.star` (digest of the multi-platform index) → the version in `README.md` and `examples/pos.yml` → `bash helpers/check-alloy.sh` → live run of `examples/pos.yml` |
 | Change a contract artifact | `contracts/` → `bash helpers/check-contracts.sh refresh` → review the diff |
+| Watch another dependency | `pins` in `helpers/watch-versions.py` → the bump in `helpers/bump-versions.py` (a test compares them) → `docs/ci.md` |
 | Add a CI-only network | `.github/configs/<name>.yml` → the matrix in `.github/workflows/integration.yml` |
 
 `examples/pos.yml` must name every argument with its default, except `images`, which it shows as a comment. `examples/` holds exactly three files. The tests enforce both rules.

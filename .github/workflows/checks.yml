@@ -22,7 +22,7 @@ jobs:
       # Use the system Python that owns the apt-installed PyYAML package.
       - run: /usr/bin/python3 -m unittest discover -s tests -v
       # The runner image ships shellcheck.
-      - run: shellcheck -x -P static_files/scripts static_files/scripts/*.sh
+      - run: shellcheck -x -P static_files/scripts static_files/scripts/*.sh helpers/open-bump-pr.sh
       # The tools image holds released tools only; the build checks their sums.
       - run: bash helpers/build.sh
       # Generate identities with the pinned AvalancheGo and check the genesis.
