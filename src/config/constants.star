@@ -65,8 +65,8 @@ IMAGES = {
     "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
     # Alloy v1.23.0. Collects the metrics and logs and sends them to the stores.
     "alloy": "grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
-    # Grafana v13.4.0. Shows the metrics and logs on dashboards.
-    "grafana": "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
+    # Grafana v13.4.1. Shows the metrics and logs on dashboards.
+    "grafana": "grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7",
     # Loki v3.7.11. Stores the logs.
     "loki": "grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
     # Prometheus v3.17.0. Stores the metrics.
