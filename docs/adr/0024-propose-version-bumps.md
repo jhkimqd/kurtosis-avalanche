@@ -1,6 +1,6 @@
 # 0024. Propose version bumps in a pull request when the version watch fails
 
-Status: Accepted. Supersedes the last paragraph of the decision of 0021.
+Status: Accepted. Supersedes the last paragraph of the decision of 0021. The rule that a push never starts the `bump` job is superseded by 0025.
 
 ## Context
 

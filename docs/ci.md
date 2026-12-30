@@ -46,7 +46,7 @@ Run the same report locally with `python3 helpers/watch-versions.py`; it exits w
 
 ### Bump pull request
 
-When the watch fails on its schedule or on manual dispatch, its `bump` job proposes the bumps (ADR 0024). `helpers/bump-versions.py` makes one commit for each outdated pin: the version, the digest or checksums, and the documents that name the version. For AvalancheGo it also regenerates `docs/config/`. `helpers/open-bump-pr.sh` then pushes the branch `version-watch/main` and opens or updates one pull request.
+When the watch fails on its schedule, on manual dispatch, or after a push to `main`, its `bump` job proposes the bumps (ADR 0024, ADR 0025). It is skipped for a pull request and for a push to another branch. `helpers/bump-versions.py` makes one commit for each outdated pin: the version, the digest or checksums, and the documents that name the version. For AvalancheGo it also regenerates `docs/config/`. `helpers/open-bump-pr.sh` then pushes the branch `version-watch/main` and opens or updates one pull request.
 
 - GitHub holds back the workflows of a pull request that `GITHUB_TOKEN` opened. Select "Approve workflows to run" on the pull request to start **package checks** and **functionality tests**.
 - The pull request lists what the script could not do, such as an image that is not published yet, or options that disappeared from `docs/config/`. Finish that work on the branch, and work through the checklist in the pull request before you merge it.
