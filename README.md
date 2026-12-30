@@ -67,8 +67,8 @@ The first run downloads images and builds the tools image from released tools: A
 
 | Component | Version |
 | --- | --- |
-| AvalancheGo, for the Primary Network | v1.15.4 |
-| AvalancheGo with Subnet-EVM, for the L1 nodes | v1.15.4 |
+| AvalancheGo, for the Primary Network | v1.15.5 |
+| AvalancheGo with Subnet-EVM, for the L1 nodes | v1.15.5 |
 | Signature aggregator | v0.6.1 |
 | ICM relayer | v1.8.4 |
 | Alloy | v1.23.0 |

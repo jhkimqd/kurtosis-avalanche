@@ -102,7 +102,7 @@ Run a live deployment before you report a change to `src/`, `tools/`, or `static
 | Network ID | `88888` (see ADR 0002); `5` with `network: fuji` (ADR 0022) |
 | C-Chain ID | `88888` |
 | L1 chain ID | `77777`; L1 number `n` uses `77777 + n` |
-| AvalancheGo | v1.15.4, commit `bcbf7be7a1f63cae85954a6e8ede1c52b2a8dfbb` |
+| AvalancheGo | v1.15.5, commit `088d735d20a9f6b5362cfe0b2740275f8e9cc53d` |
 | Funded account (EWOQ) | `0x8db97C7cEcE249c2b98bDC0226Cc4C2A57BF52FC` |
 | EWOQ private key | `0x56289e99c94b6912bfc12adc093c9b51124f0dc54ac7a766b2bc5ccf558d8027` (public; devnet only) |
 | ValidatorManager on every L1 | `0x17aB05351fC94a1a67Bf3f56DdbB941aE6c63E25` |
