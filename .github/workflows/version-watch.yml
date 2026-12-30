@@ -42,3 +42,40 @@ jobs:
           name: version-watch
           path: artifacts/versions.md
           retention-days: 30
+
+  # Propose the bumps in a pull request (ADR 0024). It runs only when the watch
+  # failed on its schedule or on manual dispatch, never for a pull request.
+  bump:
+    needs: releases
+    if: >-
+      failure()
+      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && github.ref_type == 'branch'
+      && !startsWith(github.ref_name, 'version-watch/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # Push the branch version-watch/<base>.
+      pull-requests: write # Open or update the pull request.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # open-bump-pr.sh compares the branch with the history of its base.
+          fetch-depth: 0
+      - name: Bump the outdated pins
+        id: bump
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 helpers/bump-versions.py --commit --output artifacts/bump
+          if [[ -f artifacts/bump/title.txt ]]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Open or update the pull request
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          gh auth setup-git
+          bash helpers/open-bump-pr.sh artifacts/bump

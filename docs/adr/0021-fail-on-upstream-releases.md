@@ -1,6 +1,6 @@
 # 0021. Fail the version watch while a pin is behind a stable release
 
-Status: Accepted. Supersedes 0011.
+Status: Accepted. Supersedes 0011. The last paragraph of the decision, bumps by hand only, is superseded by 0024.
 
 ## Context
 
