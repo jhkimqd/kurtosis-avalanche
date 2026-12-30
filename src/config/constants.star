@@ -55,18 +55,18 @@ NODE_ROLE = struct(
 
 # Every image is pinned by digest. Override one with the `images` argument.
 IMAGES = {
-    # AvalancheGo v1.15.4. Runs the Primary Network validators.
-    "avalanchego": "avaplatform/avalanchego@sha256:074601e111d19237e3f58207576b70058e8aebfa394dc7fde2a1348c461ecf12",
-    # AvalancheGo v1.15.4 with the Subnet-EVM plugin. Runs every L1 node.
-    "subnet_evm": "avaplatform/subnet-evm@sha256:8b00b31703bbad9ddf03459f75a1eebc609902f9a2fe3e80ed436b1bbaf6abe1",
+    # AvalancheGo v1.15.5. Runs the Primary Network validators.
+    "avalanchego": "avaplatform/avalanchego@sha256:cfd295eab1ddfd94bdb0a69d884949daf135451bbee57d9e818fd3898e9bf69b",
+    # AvalancheGo v1.15.5 with the Subnet-EVM plugin. Runs every L1 node.
+    "subnet_evm": "avaplatform/subnet-evm@sha256:fae7dc73e184dfc4b7a43fe961f29424e4f1050e52309dadcd361c54ffb99799",
     # Signature aggregator v0.6.1. Collects validator signatures for ICM messages.
     "signature_aggregator": "avaplatform/signature-aggregator@sha256:04896d3ca37a33c5ff333bca1d839c8ab471ae1a41ed19ff0bb7c78938196992",
     # ICM relayer v1.8.4. Delivers bridge messages between the C-Chain and an L1.
     "icm_relayer": "avaplatform/icm-relayer@sha256:08a079301a7863a562389e84f6a5abd58444abe3ceb7241f4c49a24b3b066074",
     # Alloy v1.23.0. Collects the metrics and logs and sends them to the stores.
     "alloy": "grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
-    # Grafana v13.4.0. Shows the metrics and logs on dashboards.
-    "grafana": "grafana/grafana@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2",
+    # Grafana v13.4.1. Shows the metrics and logs on dashboards.
+    "grafana": "grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7",
     # Loki v3.7.11. Stores the logs.
     "loki": "grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
     # Prometheus v3.17.0. Stores the metrics.
