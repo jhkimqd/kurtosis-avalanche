@@ -1,11 +1,11 @@
-# C-Chain chain config (v1.15.4).
+# C-Chain chain config (v1.15.5).
 #
 # This file is a reference, not an arguments file. To set an option, copy
 # its line into your arguments file under `primary_network.c_chain_config`
 # and remove the `#`. The value on each line is the default; a line without
 # a value is not set by default.
 #
-# AvalancheGo v1.15.4 runs the C-Chain with one VM, the SAE VM
+# AvalancheGo v1.15.5 runs the C-Chain with one VM, the SAE VM
 # (vms/evm/imp/cchain). It knows only the options below. It ignores any
 # other option, such as one of the earlier Coreth config, and names it in a
 # log warning. The package rejects the removed `eth-apis`: set `apis`

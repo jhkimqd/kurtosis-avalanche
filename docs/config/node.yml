@@ -1,4 +1,4 @@
-# AvalancheGo node flags (v1.15.4): all 206 of them.
+# AvalancheGo node flags (v1.15.5): all 204 of them.
 #
 # This file is a reference, not an arguments file. To set a flag, copy its
 # line into your arguments file and remove the `#`. Set it under:
@@ -44,10 +44,6 @@ node_config:
   # content is specified.
   # Type: string. Managed by the package.
   # chain-config-dir (managed)
-
-  # Chain specific data directory.
-  # Type: string.
-  #chain-data-dir: "$AVALANCHEGO_DATA_DIR/chainData"
 
   # Specifies a config file. Ignored if config-file-content is specified.
   # Type: string. Managed by the package.
@@ -913,10 +909,6 @@ node_config:
   # Specifies base64 encoded database config content.
   # Type: string. Not set by default.
   #db-config-file-content: ""
-
-  # Path to database directory.
-  # Type: string.
-  #db-dir: "$AVALANCHEGO_DATA_DIR/db"
 
   # If true, database writes are to memory and never persisted. May still
   # initialize database directory/files on disk if they don't exist.
