@@ -256,6 +256,8 @@ def node_reference(image, version):
 
 TABLE_ROW = re.compile(r"^\|\s*`(?P<name>[A-Za-z0-9-]+)`\s*\|(?P<cells>.*)\|\s*$")
 STRUCT_FIELD = re.compile(r'^\s*(\w+)\s+(\S+)\s+`json:"([A-Za-z0-9-]+)')
+# The options that the C-Chain VM shares with the L1 VM.
+SHARED_CONFIG = "vms/evm/imp/vmconfig"
 DURATION_UNITS = {"Millisecond": 10**6, "Second": 10**9, "Minute": 60 * 10**9, "Hour": 3600 * 10**9}
 # Go constants that default_config.go uses in arithmetic.
 GO_CONSTANTS = {"utils.GWei": 10**9}
@@ -355,6 +357,9 @@ def chain_default(go_type, value):
 def markdown_default(go_type, cell, apis):
     """Returns (comment text, YAML value or None) for a default from config.md."""
     cell = cell.strip('"')
+    # The shared config.md gives one default for each kind of chain.
+    if match := re.match(r"(true|false) on the C-Chain\b", cell):
+        cell = match[1]
     if cell.startswith("every API"):
         return "every API that is on by default", "[{}]".format(
             ", ".join('"{}"'.format(api) for api in apis)
@@ -374,7 +379,7 @@ def chain_reference(
     checkout, commit, directory, header, args_path, package_values, defaults_in_go=True,
     effective_defaults={},
 ):
-    def show(file):
+    def show(file, directory=directory):
         path = "{}/{}".format(directory, file)
         result = subprocess.run(
             ["git", "-C", str(checkout), "show", "{}:{}".format(commit, path)],
@@ -387,12 +392,17 @@ def chain_reference(
         return result.stdout
 
     # config.go lists the options and their types. config.md describes them.
+    source, markdown = show("config.go"), show("config.md")
+    # Since AvalancheGo v1.15.5 the C-Chain config embeds the options that it
+    # shares with the L1 VM. They have their own config.go and config.md.
+    if re.search(r"^\s*vmconfig\.Config$", source, re.M):
+        source += show("config.go", SHARED_CONFIG)
+        markdown += "\n" + show("config.md", SHARED_CONFIG)
     fields = {}
-    for line in show("config.go").splitlines():
+    for line in source.splitlines():
         match = STRUCT_FIELD.match(line)
         if match:
             fields[match[3]] = (match[1], match[2])
-    markdown = show("config.md")
     if defaults_in_go:
         # Subnet-EVM: default_config.go is exact; the defaults in config.md are not.
         defaults = go_defaults(show("default_config.go"))
@@ -407,7 +417,7 @@ def chain_reference(
     for depth, key in enumerate(args_path):
         lines.append("  " * depth + key + ":")
     documented = set()
-    pending_heading = None
+    pending_heading = last_heading = None
     for line in markdown.splitlines():
         if line.startswith("#"):
             pending_heading = line.lstrip("# ").strip()
@@ -427,9 +437,11 @@ def chain_reference(
             text, value = markdown_default(go_type, clean(cells[2].replace("\0", "|")), apis)
         if name in effective_defaults:
             text = value = effective_defaults[name]
-        if pending_heading:
+        # The shared config.md can continue the last section of the first one.
+        if pending_heading and pending_heading != last_heading:
             lines += ["", rule(pending_heading, indent)]
-            pending_heading = None
+            last_heading = pending_heading
+        pending_heading = None
         lines.append("")
         lines += comment(description.replace(", see Available APIs", "").rstrip(".") + ".", indent)
         if name == "apis":
