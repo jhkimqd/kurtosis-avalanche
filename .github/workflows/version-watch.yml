@@ -43,13 +43,15 @@ jobs:
           path: artifacts/versions.md
           retention-days: 30
 
-  # Propose the bumps in a pull request (ADR 0024). It runs only when the watch
-  # failed on its schedule or on manual dispatch, never for a pull request.
+  # Propose the bumps in a pull request (ADR 0024, ADR 0025). It runs only when
+  # the watch failed on its schedule, on manual dispatch, or after a push to the
+  # default branch. It never runs for a pull request or a push to another branch.
   bump:
     needs: releases
     if: >-
       failure()
-      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch))
       && github.ref_type == 'branch'
       && !startsWith(github.ref_name, 'version-watch/')
     runs-on: ubuntu-24.04
